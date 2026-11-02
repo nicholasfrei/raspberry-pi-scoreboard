@@ -44,7 +44,7 @@ a small screen in a shadow box for an always-on game-day scoreboard.
   NCAAF Top 25 slate or all NFL games, ordered by kickoff time. Scores refresh
   every 20 seconds. Select a game to open its live scoreboard temporarily;
   select a team in the favorites bar to restore your normal view without changing
-  saved favorites. The scores page also has a **Back to favorites** link.
+  saved favorites. The scores page also has a **Back** link.
 
 The app is a small Node.js server and a browser-based display, with no third-party
 packages or build step. It refreshes every 10 seconds from five minutes before
@@ -156,8 +156,8 @@ No soldering, LED matrix, or physical moving ball is required.
 ## Developing
 
 Run the tests with `npm test`. They cover configuration, countdowns, refresh timing,
-game selection, and feed normalization without calling ESPN. One hundred complete game
-fixtures (50 NFL and 50 NCAAF) replay all 18,379 plays from both teams' perspectives;
+game selection, and feed normalization without calling ESPN. The 130 complete game
+fixtures (62 NFL and 68 NCAAF) replay all 23,849 plays from both teams' perspectives;
 see [fixture provenance and replay limits](test/fixtures/games/README.md).
 The server entry point is `server.js`,
 the data adapters and normalization live in `src/`, and the display lives in

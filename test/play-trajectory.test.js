@@ -713,7 +713,7 @@ test("unknown, penalized, nullified and change-of-possession results do not draw
   assert.equal(driveTrack({ plays: [] }).start, null);
 });
 
-test("all 100 recorded games use reported incompletion spots, never an invented target", () => {
+test("all recorded games use reported incompletion spots, never an invented target", () => {
   const root = new URL("./fixtures/games/", import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)));
   // Independently transcribed from the saved play text, not the production parser.
@@ -722,10 +722,10 @@ test("all 100 recorded games use reported incompletion spots, never an invented 
     "254": "UTA", "68": "BSU", "164": "RU", "242": "RIC", "2649": "TOLEDO",
     "239": "BU", "2006": "AKRON", "193": "MIAMI", "344": "STATE", "2655": "TLN", "2636": "TSA", "145": "OM",
     "84": "IND", "275": "WISC", "87": "UND", "194": "OhioSt", "120": "Maryla", "26": "UCL", "142": "Mizzou",
-    "333": "BAMA", "344": ["STATE", "MSU"], "2305": "Kan" };
+    "333": "BAMA", "344": ["STATE", "MSU"], "2305": "Kan", "12": "ARI", "197": "OSU" };
   let reported = 0;
   let unavailable = 0;
-  assert.equal(manifest.length, 100);
+  assert.equal(manifest.length, 130);
   for (const entry of manifest) {
     const summary = JSON.parse(gunzipSync(readFileSync(new URL(entry.file, root))));
     const sides = summary.header.competitions[0].competitors;
@@ -757,7 +757,7 @@ test("all 100 recorded games use reported incompletion spots, never an invented 
   assert.ok(unavailable > 500, `expected NFL incompletions without yard-line targets, got ${unavailable}`);
 });
 
-test("100-game pass audit separates college caught-at spots from NFL structured YAC and schematic misses", () => {
+test("full-game pass audit separates college caught-at spots from NFL structured YAC and schematic misses", () => {
   const root = new URL("./fixtures/games/", import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)));
   const aliases = { "251": ["TEXAS", "UT"], "130": "U-M", "245": ["TAM", "A&M"], "2633": ["UTK", "TEN"],
@@ -777,6 +777,13 @@ test("100-game pass audit separates college caught-at spots from NFL structured 
         if (!/^(?:Pass Reception|Passing Touchdown|Pass Incompletion)$/.test(candidate.type?.text ?? "")) continue;
         const motion = playTrajectory(candidate, String(drive.team.id), h, a);
         if (!motion) continue;
+        // A completed pass followed by a defensive recovery is drawn as a
+        // straight defensive fumble return, not a completed-pass arc.
+        if (motion.kind === "fumble-return") {
+          assert.match(candidate.text, /\bFUMBLES\b[^]*\bRECOVERED by\b/i);
+          assert.equal(motion.yards, null);
+          continue;
+        }
         const segment = illustratedDrive({ direction: String(drive.team.id) === h.id ? "left" : "right",
           plays: [{ id: candidate.id, trajectory: motion }] }).segment;
         if (motion.kind === "incomplete") {
@@ -827,7 +834,7 @@ test("100-game pass audit separates college caught-at spots from NFL structured 
   assert.ok(observed.scoring > 100, JSON.stringify(observed));
 });
 
-test("100 saved games route confirmed punts to the receiving spot and ordinary field goals to the back end zone", () => {
+test("saved games route confirmed punts to the receiving spot and ordinary field goals to the back end zone", () => {
   const root = new URL("./fixtures/games/", import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)));
   let punts = 0;
@@ -855,7 +862,7 @@ test("100 saved games route confirmed punts to the receiving spot and ordinary f
         // the arc now draws to the post-penalty possession spot (isPenalty/penalty unset).
         const penalty = /\bpenalty\b/i.test(candidate.text ?? "") && !/\bdeclined\b/i.test(candidate.text ?? "")
           && !(isPuntPlay && !candidate.isPenalty && !candidate.penalty);
-        const unsafe = /\b(?:blocked|muff|fumble|no play|nullified|short)\b/i.test(candidate.text ?? "") || penalty
+        const unsafe = /\b(?:blocked|muff|fumble|no play|nullified|short|overturned)\b/i.test(candidate.text ?? "") || penalty
           || candidate.isPenalty || candidate.penalty || candidate.isTurnover;
         if (unsafe || /^(?:Blocked Field Goal|Punt Return Touchdown)$/.test(type)) {
           assert.equal(motion, null, `${entry.id}:${candidate.id} ${candidate.text}`);
@@ -915,7 +922,7 @@ test("100 saved games route confirmed punts to the receiving spot and ordinary f
   assert.ok(fieldGoals > 180, `expected ordinary field goals across the corpus: ${fieldGoals}`);
 });
 
-test("100 saved games separate interception flight, confirmed returns, touchbacks and invalid revisions", () => {
+test("saved games separate interception flight, confirmed returns, touchbacks and invalid revisions", () => {
   const root = new URL("./fixtures/games/", import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)));
   // Match text-side aliases independently of the production parser.
@@ -923,7 +930,7 @@ test("100 saved games separate interception flight, confirmed returns, touchback
     "164": "RU", "239": "BU", "193": "MIAMI", "238": "VANDY", "2655": "TLN", "2636": "TSA", "145": "OM", "33": "BLT", "5": "CLV",
     "22": "ARZ", "14": "LA", "34": "HST", "2390": "UM", "84": "IND", "275": "WISC",
     "87": "UND", "194": "OhioSt", "120": "Maryla", "26": "UCL", "142": "Mizzou", "2633": "TEN",
-    "333": "BAMA", "344": "MSU", "2305": "Kan", "2641": "TTU", "28": "WAS" };
+    "333": "BAMA", "344": "MSU", "2305": "Kan", "2641": "TTU", "28": "WAS", "197": "OSU" };
   const counts = { total: 0, animated: 0, returned: 0, touchbacks: 0, touchdowns: 0 };
   for (const entry of manifest) {
     const summary = JSON.parse(gunzipSync(readFileSync(new URL(entry.file, root))));

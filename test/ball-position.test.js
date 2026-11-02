@@ -86,6 +86,36 @@ test("timeout placeholder coordinates cannot move a confirmed ball; the next rea
   assert.equal(result.ballHeld, false);
 });
 
+test("informational pauses preserve the spot despite placeholder drive and possession data", () => {
+  for (const league of ["nfl", "college-football"]) {
+    for (const type of ["Timeout", "Official Timeout", "Two-minute warning", "End Period"]) {
+      const tracker = createBallPositionTracker();
+      tracker.observe(payload(game({ league, latestPlayOrder: ["run"] })));
+      const pause = game({ league, ball: null, possessionTeamId: "2", latestPlayOrder: ["run", "pause"],
+        fieldContext: { driveId: "placeholder", lastPlayId: "pause", lastPlayType: type, pause: true, possessionTeamId: "2" } });
+      for (let poll = 0; poll < 2; poll++) {
+        const result = tracker.observe(payload(pause));
+        assert.deepEqual(result.ball, ball, `${league}: ${type}`);
+        assert.equal(result.possessionTeamId, "1");
+      }
+      const next = tracker.observe(payload(game({ league, ball: null, possessionTeamId: "2",
+        fieldContext: { driveId: "placeholder", lastPlayId: "next", lastPlayType: "Rush", possessionTeamId: "2" } })));
+      assert.equal(next.ball, null, "a subsequent actual possession change still clears the spot");
+    }
+  }
+});
+
+test("a pause after an intervening play does not hide a real drive or possession change", () => {
+  const tracker = createBallPositionTracker();
+  tracker.observe(payload(game({ latestPlayOrder: ["run"] })));
+  const result = tracker.observe(payload(game({ ball: null, possessionTeamId: "2",
+    latestPlayOrder: ["run", "turnover", "timeout"], fieldContext: {
+      driveId: "drive-2", lastPlayId: "timeout", lastPlayType: "Timeout", pause: true, possessionTeamId: "2",
+    } })));
+  assert.equal(result.ball, null);
+  assert.equal(result.possessionTeamId, "2");
+});
+
 test("first load without a spot never invents one, even during a media timeout", () => {
   const tracker = createBallPositionTracker();
   const result = tracker.observe(payload(game({ ball: null, possessionTeamId: null, fieldContext: { pause: true, lastPlayType: "Timeout" } })));
