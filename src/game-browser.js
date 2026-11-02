@@ -3,6 +3,8 @@ import { enrichGame } from "./gamecast.js";
 
 const BASE_URL = "https://site.api.espn.com/apis/site/v2/sports/football";
 export const isFootballLeague = (league) => ["nfl", "college-football"].includes(league);
+export const maxRegularSeasonWeek = (league) => league === "nfl" ? 18 : league === "college-football" ? 16 : 0;
+export const isValidGameWeek = (league, week) => Number.isInteger(week) && week >= 1 && week <= maxRegularSeasonWeek(league);
 
 export function browseGames(payload, league) {
   return (payload.events ?? []).map((event) => {
@@ -42,15 +44,19 @@ export function createGameBrowser({ timeZone = "America/Chicago", fetchImpl = fe
     return response.json();
   }
   return {
-    list(league) {
+    list(league, week = null) {
       if (!isFootballLeague(league)) throw new Error("Invalid football league");
-      return cached(`list:${league}`, async () => {
+      if (week !== null && !isValidGameWeek(league, week)) throw new Error("Invalid game week");
+      const cacheKey = week === null ? `list:${league}:current` : `list:${league}:week:${week}`;
+      return cached(cacheKey, async () => {
         // ESPN's default college group is Top 25. The broader FBS group can
         // truncate before the evening slate even with a large limit.
-        const payload = await request(`${league}/scoreboard?limit=1000`);
+        const path = week === null ? `${league}/scoreboard?limit=1000`
+          : `${league}/scoreboard?${new URLSearchParams({ limit: "1000", seasontype: "2", week: String(week) })}`;
+        const payload = await request(path);
         if (!Array.isArray(payload.events)) throw new Error("Missing game list");
         return { league, games: browseGames(payload, league), timeZone,
-          week: payload.week?.number ?? null, season: payload.season?.year ?? null,
+          week: week ?? payload.week?.number ?? null, season: payload.season?.year ?? null,
           refreshedAt: new Date(now()).toISOString() };
       });
     },

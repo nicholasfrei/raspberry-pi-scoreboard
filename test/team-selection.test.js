@@ -168,13 +168,26 @@ test("picker renders accessible logo/mascot links, saves taps and degrades on im
   assert.equal(container.hidden, true);
 });
 
-test("favorites stay horizontally scrollable with touch targets and native swipes", async () => {
+test("the dashboard shows one favorite and opens a vertical, touch-scrollable list", async () => {
   const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /class="brand-bar"/);
+  assert.match(html, /id="team-picker-toggle"[^>]*aria-controls="team-menu" aria-expanded="false"/);
+  assert.match(html, /id="game-status"[\s\S]*id="browse-games"/);
   assert.match(html, /<nav id="team-picker"[^>]*aria-label="Favorite teams"/);
-  assert.match(css, /\.team-picker\s*\{[^}]*min-width: 0;[^}]*overflow-x: auto;[^}]*touch-action: pan-x;/);
+  assert.match(css, /\.team-picker\s*\{[^}]*flex-direction: column;[^}]*overflow-y: auto;[^}]*touch-action: pan-y;/);
   assert.match(css, /\.favorite-team\s*\{[^}]*flex: none;[^}]*min-height: 44px;/);
   assert.match(css, /\.favorite-team\[aria-current="page"\]/);
   assert.match(css, /\.favorite-team\[aria-current="page"\]\s*\{[^}]*border-color: var\(--team-color\);/);
-  assert.match(css, /\.favorite-team:first-child\s*\{\s*margin-inline-start: auto;/);
+  assert.match(css, /\.team-menu\[hidden\], \.favorite-toggle\[hidden\]\s*\{ display: none; \}/);
+});
+
+test("the favorite menu is anchored to its toggle and uses an expandable chevron", async () => {
+  const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
+  const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
+  assert.match(html, /<div class="favorite-selector">\s*<button id="team-picker-toggle"[^>]*><\/button>\s*<div id="team-menu"/);
+  assert.match(css, /\.favorite-selector\s*\{\s*position: relative;/);
+  assert.match(css, /\.team-menu\s*\{[^}]*position: absolute;[^}]*top: calc\(100% \+ 8px\);[^}]*right: 0;/);
+  assert.match(css, /\.favorite-toggle::after\s*\{[^}]*border-right: 2px solid currentColor;[^}]*transform: rotate\(45deg\)/);
+  assert.match(css, /\.favorite-toggle\[aria-expanded="true"\]::after\s*\{[^}]*transform: rotate\(225deg\)/);
 });

@@ -4,19 +4,66 @@ import { readFile } from "node:fs/promises";
 import { createTeamDirectory } from "../src/team-directory.js";
 import { createTeamSelection } from "../src/team-selection.js";
 import { parseConfig } from "../src/config.js";
-import { bindFavoriteHold, filterTeams, restoreFavorites, renderTeamPicker } from "../public/team-picker.js";
+import { bindFavoriteHold, filterTeams, restoreFavorites, renderTeamPicker, renderFavoriteToggle } from "../public/team-picker.js";
 
-const payload = (teams) => ({ sports: [{ leagues: [{ teams: teams.map((team) => ({ team })) }] }] });
+const payload = (teams) => ({ sports: [{ leagues: [{ season: { year: 2026 }, teams: teams.map((team) => ({ team })) }] }] });
 const nfl = { id: "6", abbreviation: "DAL", displayName: "Dallas Cowboys", name: "Cowboys", logos: [{ href: "https://example.com/dal.png" }] };
 const college = { id: "251", abbreviation: "TEX", displayName: "Texas Longhorns", name: "Longhorns" };
 
-test("search has separate NFL and NCAAF buttons with no combined league option", async () => {
+test("team picker has three divisions and hides the search field", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
-  assert.match(html, /role="group" aria-label="Search league"/);
+  assert.match(html, /role="group" aria-label="Choose league or division"/);
   assert.match(html, /data-league="nfl" aria-pressed="true">NFL/);
-  assert.match(html, /data-league="college-football" aria-pressed="false">NCAAF/);
+  assert.match(html, /data-league="fbs" aria-pressed="false">NCAAF FBS/);
+  assert.match(html, /data-league="fcs" aria-pressed="false">NCAAF FCS/);
+  assert.match(html, /<label class="team-search-label"[^>]*hidden>/);
+  assert.match(html, /<input id="team-search-input"[^>]*hidden/);
   assert.doesNotMatch(html, /<select id="team-search-league"/);
-  assert.doesNotMatch(html, /NFL &amp; NCAAF<\/option>/);
+  const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.team-search-label\[hidden\], \.team-search input\[hidden\]\s*\{ display: none; \}/);
+});
+
+const refs = (...ids) => ({ count: ids.length, items: ids.map((id) => ({ $ref: `http://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/2026/teams/${id}?lang=en` })) });
+
+test("college tabs use season-specific ESPN groups without changing favorite keys or lookups", async () => {
+  const calls = [];
+  const fcs = { id: "2000", displayName: "Abilene Christian Wildcats", name: "Wildcats" };
+  const other = { id: "9999", displayName: "Other School", name: "School" };
+  const directory = createTeamDirectory({ fetchImpl: async (url) => {
+    calls.push(url);
+    if (url.includes("/groups/80/")) return { ok: true, json: async () => refs("251", "3144") };
+    if (url.includes("/groups/81/")) return { ok: true, json: async () => refs("2000") };
+    return { ok: true, json: async () => payload([fcs, college, other]) };
+  } });
+  const [fbsTeams, fcsTeams, repeat] = await Promise.all([
+    directory.list("college-football", "fbs"), directory.list("college-football", "fcs"), directory.list("college-football", "fbs"),
+  ]);
+  assert.deepEqual(fbsTeams.map((team) => team.key), ["college-football:251"]);
+  assert.deepEqual(fcsTeams.map((team) => team.key), ["college-football:2000"]);
+  assert.deepEqual(repeat, fbsTeams);
+  assert.equal(calls.length, 3, "site catalog and each group are loaded once");
+  assert.ok(calls.includes("https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/2026/types/2/groups/80/teams?limit=1000"));
+  assert.equal((await directory.find("college-football:9999")).name, "Other School", "existing favorites outside the tabs still resolve");
+  assert.equal((await directory.list("college-football")).length, 3, "the existing API can still list all college teams");
+  await assert.rejects(directory.list("nfl", "fbs"), /requires college/);
+  await assert.rejects(directory.list("college-football", "unknown"), /Unknown/);
+});
+
+test("division failures and truncated group responses retry without poisoning the college directory", async () => {
+  let groupCalls = 0;
+  const directory = createTeamDirectory({ fetchImpl: async (url) => {
+    if (!url.includes("/groups/")) return { ok: true, json: async () => payload([college]) };
+    groupCalls++;
+    if (groupCalls === 1) return { ok: false, status: 503 };
+    if (groupCalls === 2) return { ok: true, json: async () => ({ ...refs("251"), count: 2 }) };
+    if (groupCalls === 3) return { ok: true, json: async () => ({ count: 1, items: [{ $ref: "bad" }] }) };
+    return { ok: true, json: async () => refs("251") };
+  } });
+  await assert.rejects(directory.list("college-football", "fbs"), /503/);
+  await assert.rejects(directory.list("college-football", "fbs"), /unavailable/);
+  await assert.rejects(directory.list("college-football", "fbs"), /unavailable/);
+  assert.equal((await directory.list("college-football", "fbs"))[0].key, "college-football:251");
+  assert.equal((await directory.find("college-football:251")).name, "Texas Longhorns");
 });
 
 test("each league directory loads independently without waiting for the other league", async () => {
@@ -108,12 +155,28 @@ function element() {
   return { children: [], events: {}, attributes: {},
     append(child) { this.children.push(child); }, replaceChildren() { this.children = []; },
     setAttribute(key, value) { this.attributes[key] = value; },
+    removeAttribute(key) { delete this.attributes[key]; },
     addEventListener(name, callback, options = false) {
       const capture = typeof options === "boolean" ? options : options.capture;
       this.events[capture ? `${name}Capture` : name] = callback;
     },
   };
 }
+
+test("the collapsed favorite shows only the selected team and keeps its button appearance", () => {
+  const toggle = element();
+  const favorite = { ...teams[1], logo: "https://example.com/texas.png" };
+  renderFavoriteToggle(toggle, [teams[0], favorite], favorite.key, { document: { createElement: element } });
+  assert.equal(toggle.hidden, false);
+  assert.equal(toggle.children.length, 2);
+  assert.equal(toggle.children[0].src, favorite.logo);
+  assert.equal(toggle.children[1].textContent, "Longhorns");
+  assert.equal(toggle.attributes["aria-current"], "page");
+  renderFavoriteToggle(toggle, [teams[0]], teams[0].key, { document: { createElement: element }, temporary: true });
+  assert.equal(toggle.attributes["aria-current"], undefined, "watching an unrelated game does not mark a favorite current");
+  renderFavoriteToggle(toggle, [], null, { document: { createElement: element } });
+  assert.equal(toggle.hidden, true);
+});
 
 test("hold waits 1.5s, suppresses navigation, and cancels on swipes and released pointers", () => {
   const link = element();

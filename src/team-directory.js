@@ -1,5 +1,7 @@
 const BASE_URL = "https://site.api.espn.com/apis/site/v2/sports/football";
+const CORE_URL = "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football";
 export const TEAM_LEAGUES = ["nfl", "college-football"];
+const COLLEGE_GROUPS = { fbs: 80, fcs: 81 };
 
 /** Cache the ESPN directory, including in-flight requests; failed requests can retry. */
 export function createTeamDirectory({ fetchImpl = fetch } = {}) {
@@ -14,9 +16,10 @@ export function createTeamDirectory({ fetchImpl = fetch } = {}) {
       });
       if (!response.ok) throw new Error(`Team directory HTTP ${response.status}`);
       const payload = await response.json();
-      const entries = payload.sports?.[0]?.leagues?.[0]?.teams;
+      const sourceLeague = payload.sports?.[0]?.leagues?.[0];
+      const entries = sourceLeague?.teams;
       if (!Array.isArray(entries) || !entries.length) throw new Error("Team directory unavailable");
-      return entries.flatMap(({ team }) => {
+      const teams = entries.flatMap(({ team }) => {
         if (!/^\d+$/.test(team?.id) || !team.displayName) return [];
         const teamKey = league === "nfl" && /^[a-z]{2,4}$/i.test(team.abbreviation)
           ? team.abbreviation.toLowerCase() : team.id;
@@ -24,19 +27,51 @@ export function createTeamDirectory({ fetchImpl = fetch } = {}) {
           name: team.displayName, mascot: team.name ?? team.displayName,
           abbreviation: team.abbreviation ?? "", logo: team.logos?.[0]?.href ?? null }];
       }).sort((a, b) => a.name.localeCompare(b.name));
+      return { teams, season: sourceLeague.season?.year };
     })();
     cache.set(league, { promise, expires: Date.now() + 86_400_000 });
     try { return await promise; }
     catch (error) { cache.delete(league); throw error; }
   }
+  async function divisionTeams(division) {
+    if (!Object.hasOwn(COLLEGE_GROUPS, division)) throw new Error("Unknown college division");
+    const { teams, season } = await leagueTeams("college-football");
+    if (!Number.isInteger(season)) throw new Error("College season unavailable");
+    const key = `${season}:${division}`;
+    const previous = cache.get(key);
+    if (previous && previous.expires > Date.now()) return previous.promise;
+    const promise = (async () => {
+      // The site teams endpoint ignores groups; the core season groups contain
+      // team references. Match IDs against the site directory, never fetch refs.
+      const response = await fetchImpl(`${CORE_URL}/seasons/${season}/types/2/groups/${COLLEGE_GROUPS[division]}/teams?limit=1000`, {
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) throw new Error(`College division HTTP ${response.status}`);
+      const payload = await response.json();
+      if (!Array.isArray(payload.items) || !Number.isInteger(payload.count) || payload.count !== payload.items.length) {
+        throw new Error("College division unavailable");
+      }
+      const ids = payload.items.map((item) => /\/teams\/(\d+)(?:\?|$)/.exec(item?.$ref ?? "")?.[1]);
+      if (ids.some((id) => !id)) throw new Error("College division unavailable");
+      const members = new Set(ids);
+      return teams.filter((team) => members.has(team.id));
+    })();
+    cache.set(key, { promise, expires: Date.now() + 86_400_000 });
+    try { return await promise; }
+    catch (error) { cache.delete(key); throw error; }
+  }
   return {
-    async list(league) {
-      return league ? leagueTeams(league) : (await Promise.all(TEAM_LEAGUES.map(leagueTeams))).flat();
+    async list(league, division) {
+      if (division) {
+        if (league !== "college-football") throw new Error("College division requires college football");
+        return divisionTeams(division);
+      }
+      return league ? (await leagueTeams(league)).teams : (await Promise.all(TEAM_LEAGUES.map(leagueTeams))).flatMap((entry) => entry.teams);
     },
     async find(key) {
       const match = /^(nfl|college-football):([a-z0-9]+)$/.exec(key ?? "");
       if (!match) return undefined;
-      return (await leagueTeams(match[1])).find((team) => team.key === key || `${team.league}:${team.id}` === key);
+      return (await leagueTeams(match[1])).teams.find((team) => team.key === key || `${team.league}:${team.id}` === key);
     },
   };
 }

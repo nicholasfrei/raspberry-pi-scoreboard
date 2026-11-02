@@ -13,8 +13,12 @@ test("scores navigation has no decorative arrows and uses a compact, single-titl
   assert.doesNotMatch(page + script, /↗|←|game-card-arrow|AROUND THE LEAGUE/);
   assert.equal((page.match(/id="games-title"/g) ?? []).length, 1);
   assert.match(page, /<h1 id="games-title">/);
+  assert.match(page, /<select id="games-week-select" aria-label="Select scores week">/);
   assert.match(styles, /\.games-heading\s*\{[^}]*gap: 12px;/);
-  assert.match(styles, /\.games-info p\s*\{\s*margin: 0;/);
+  assert.match(styles, /\.games-week-control select\s*\{/);
+  assert.match(styles, /\.games-week-control::after\s*\{[^}]*border-right: 2px solid currentColor;[^}]*border-bottom: 2px solid currentColor;/);
+  assert.match(page, /<footer class="games-footer">[\s\S]*id="games-status" role="status"/);
+  assert.doesNotMatch(page.match(/<header class="games-heading">[\s\S]*?<\/header>/)?.[0], /Updated|games-status/);
 });
 
 function event(id, date, ranks = [null, null], state = "pre") {
@@ -52,6 +56,25 @@ test("list feeds are league-isolated, deduplicated and fall back to stale scores
   assert.equal(stale.stale, true);
   assert.equal(stale.games[0].id, "1");
   assert.equal(stale.refreshedAt, a.refreshedAt);
+});
+
+test("scores can load a selected regular-season week and reject out-of-range weeks", async () => {
+  const calls = [];
+  const browser = createGameBrowser({ now: () => Date.parse("2026-11-02T18:00:00Z"), fetchImpl: async (url) => {
+    calls.push(new URL(url));
+    return { ok: true, json: async () => ({ events: [], season: { year: 2026, type: 2 }, week: { number: 17 } }) };
+  } });
+  const payload = await browser.list("nfl", 17);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].searchParams.has("season"), false);
+  assert.equal(calls[0].searchParams.has("dates"), false);
+  assert.equal(calls[0].searchParams.get("seasontype"), "2");
+  assert.equal(calls[0].searchParams.get("week"), "17");
+  assert.equal(payload.week, 17);
+  assert.equal(payload.season, 2026);
+  assert.deepEqual(payload.games, []);
+  assert.throws(() => browser.list("nfl", 19), /Invalid game week/);
+  assert.throws(() => browser.list("college-football", 17), /Invalid game week/);
 });
 
 test("watching fetches the exact event summary, not a team's selected schedule game", async () => {
@@ -109,6 +132,7 @@ test("temporary watching preserves saved favorites and selection; favorite links
     return { children: [], attributes: {}, listeners: {},
       replaceChildren() { this.children = []; }, append(child) { this.children.push(child); },
       setAttribute(key, value) { this.attributes[key] = value; },
+      removeAttribute(key) { delete this.attributes[key]; },
       addEventListener(key, listener) { (this.listeners[key] ??= []).push(listener); },
       querySelectorAll() { return []; },
     };
@@ -128,6 +152,8 @@ test("temporary watching preserves saved favorites and selection; favorite links
     });
     assert.equal(await startTeamPicker({ temporary: true }), "college-football:251");
     assert.deepEqual(writes, [], "opening a temporary game must never persist selection or favorites");
+    assert.equal(nodes.get("#team-picker-toggle").children[0].textContent, "Longhorns");
+    assert.equal(nodes.get("#team-picker-toggle").attributes["aria-current"], undefined);
     const links = nodes.get("#team-picker").children.map((item) => item.children[0]);
     assert.ok(links.every((link) => !link.attributes["aria-current"]));
     assert.equal(links[0].href, "/?team=nfl%3Adal", "favorite navigation must drop the temporary game");

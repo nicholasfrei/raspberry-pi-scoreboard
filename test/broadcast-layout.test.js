@@ -148,11 +148,11 @@ test("the broadcast layout preserves the boxed channel, full drive list, and com
   assert.match(html, /id="game-broadcast" class="broadcast-badge"/);
   assert.match(html, /id="drive-content" class="drive-content">\s*<ol id="recent-plays"/);
   assert.match(css, /\.drive-content\s*\{[^}]*min-height: 0;[^}]*overflow-y: auto;/);
-  assert.match(css, /\.gamecast-layout\s*\{[^}]*flex: 1 1 0;[^}]*min-height: 0;/);
+  assert.match(css, /\.gamecast-layout\s*\{[^}]*flex: 0 1 550px;[^}]*min-height: 0;/);
   assert.match(css, /\.gamecast-layout\s*\{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\);/);
   assert.doesNotMatch(html, /field-heading|field-direction|field-legend|field-drive-caption|THE FIELD/);
   assert.doesNotMatch(source, /#field-direction/);
-  assert.match(css, /\.footer-bar\s*\{[^}]*flex: none;/);
+  assert.match(css, /\.footer-bar\s*\{[^}]*flex: 1 0 0;/);
   assert.match(source, /for \(const play of selected \? \[\.\.\.selected\.plays\]\.reverse\(\)/);
   for (const metric of ["attempts", "yards", "touchdowns", "interceptions", "fumbles"]) {
     assert.ok(source.includes(`leader?.${metric}`), `${metric} remains in the game-leader renderer`);

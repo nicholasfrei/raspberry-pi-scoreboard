@@ -34,19 +34,20 @@ Supported ESPN URL paths:
 The descriptive slug is optional. Schedule pages, Gamecast links, and other
 sports are not supported configuration inputs.
 
-The selected team controls the header logo, name, color, league, game selection,
-predictor percentages, and highlight previews. The field always uses the
+The selected team controls the accent color, league, game selection, predictor
+percentages, and highlight previews. The field always uses the
 **designated home team's** branding; choosing Dallas does not put Cowboys
 artwork on an opponent's home field. See [display behavior](display-behavior.md).
 
 ## Favorite teams on the touchscreen
 
-The included configuration has three favorites: **Dallas Cowboys**, **Texas
-Longhorns**, and **UTSA Roadrunners**. Their logo and mascot buttons appear in
-the game-information row between the broadcast listing and game status. Swipe
-the row horizontally when more teams are added, or use Tab and Enter with a
-keyboard. Tap a button to load that team's scoreboard, including its league,
-colors, schedule, scores, field, and players. The active button is highlighted.
+The favorite selector sits between the broadcast listing and game status. Tap it to open
+the vertical favorites menu, then choose a team to load its scoreboard. Tap the
+button again to close the menu, or use Escape, Tab and Enter with a keyboard.
+The menu scrolls when there are more favorites than fit. The selected team is
+highlighted; a temporarily watched game does not change saved favorites. If you
+remove the active favorite, its game stays on screen and the selector shows the
+first remaining favorite until you choose another team.
 
 Edit the optional `favorites` array in `config.json` to add, remove, or reorder
 teams. Each entry only needs `teamUrl`; names, mascot labels, and logos are

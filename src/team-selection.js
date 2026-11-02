@@ -59,6 +59,6 @@ export function createTeamSelection(config, { load = getScoreboard, lookup = get
       }
       return loaders.get(choice.key);
     },
-    searchTeams: (league) => directory.list(league),
+    searchTeams: (league, division) => directory.list(league, division),
   };
 }

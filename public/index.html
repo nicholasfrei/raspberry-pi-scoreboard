@@ -12,17 +12,9 @@
   <body>
     <div class="stage">
     <main class="mount" aria-label="Football scoreboard">
+      <h1 class="visually-hidden">Football scoreboard</h1>
 
       <section class="display">
-        <header class="brand-bar">
-          <div id="brand-logo" class="brand-mark"></div>
-          <div class="brand-copy">
-            <h1><strong id="brand-location">YOUR</strong> <strong id="brand-name">TEAM</strong></h1>
-          </div>
-          <div class="season-chip"><span id="league-name">—</span><span>•</span> <span id="season-year">—</span></div>
-          <nav class="scores-navigation" aria-label="Scoreboard navigation"><a id="browse-games" class="scores-link" href="/games">Scores</a></nav>
-        </header>
-
         <section id="countdown-demo" class="countdown-demo" aria-label="Sample countdown preview" hidden>
           <strong>SAMPLE GAME · COUNTDOWN PREVIEW</strong>
           <span>Kickoff is simulated; this is not a live game.</span>
@@ -74,13 +66,21 @@
               <span id="game-detail" hidden>Checking the latest score…</span>
             </div>
             <div class="favorite-tools">
-              <nav id="team-picker" class="team-picker" aria-label="Favorite teams" hidden></nav>
-              <button id="team-search-open" class="team-search-open" type="button" aria-label="Search NFL and NCAAF teams" title="Search teams" aria-haspopup="dialog">
+              <div class="favorite-selector">
+                <button id="team-picker-toggle" class="favorite-team favorite-toggle" type="button" aria-label="Choose favorite team" aria-controls="team-menu" aria-expanded="false" hidden></button>
+                <div id="team-menu" class="team-menu" hidden>
+                  <nav id="team-picker" class="team-picker" aria-label="Favorite teams" hidden></nav>
+                  <button id="favorites-done" type="button" hidden>Done</button>
+                </div>
+              </div>
+              <button id="team-search-open" class="team-search-open" type="button" aria-label="Find teams to add" title="Find teams" aria-haspopup="dialog">
                 <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="13.5" cy="13.5" r="10"/><path d="m21 21 7 7"/></svg>
               </button>
-              <button id="favorites-done" type="button" hidden>Done</button>
             </div>
-            <span id="game-status" class="status-pill"><i></i><span id="game-status-text">CONNECTING</span></span>
+            <div class="topline-actions">
+              <span id="game-status" class="status-pill"><i></i><span id="game-status-text">CONNECTING</span></span>
+              <a id="browse-games" class="scores-link" href="/games">Scores</a>
+            </div>
           </div>
 
           <div class="matchup">
@@ -238,11 +238,12 @@
     <dialog id="team-search" class="team-search" aria-labelledby="team-search-title">
       <div class="team-search-heading"><h2 id="team-search-title">Find your teams</h2><button id="team-search-close" type="button" aria-label="Close team search">×</button></div>
       <p>Add NFL and NCAAF teams to your favorites on this device.</p>
-      <label class="team-search-label" for="team-search-input">Team name</label>
-      <input id="team-search-input" type="search" placeholder="Search teams…" autocomplete="off" />
-      <div class="team-search-leagues" role="group" aria-label="Search league">
+      <label class="team-search-label" for="team-search-input" hidden>Team name</label>
+      <input id="team-search-input" type="search" placeholder="Search teams…" autocomplete="off" hidden />
+      <div class="team-search-leagues" role="group" aria-label="Choose league or division">
         <button type="button" data-league="nfl" aria-pressed="true">NFL</button>
-        <button type="button" data-league="college-football" aria-pressed="false">NCAAF</button>
+        <button type="button" data-league="fbs" aria-pressed="false">NCAAF FBS</button>
+        <button type="button" data-league="fcs" aria-pressed="false">NCAAF FCS</button>
       </div>
       <p id="team-search-status" role="status"></p>
       <div id="team-search-results" class="team-search-results"></div>

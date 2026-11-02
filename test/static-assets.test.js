@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { once } from "node:events";
+import { fileURLToPath } from "node:url";
 
 test("server serves every startup module so the dashboard can leave its loading state", { timeout: 10_000 }, async (t) => {
   const reservation = createServer();
@@ -13,7 +14,7 @@ test("server serves every startup module so the dashboard can leave its loading 
 
   const server = spawn(process.execPath, ["server.js"], {
     cwd: new URL("../", import.meta.url),
-    env: { ...process.env, PORT: String(port) },
+    env: { ...process.env, PORT: String(port), SCOREBOARD_CONFIG: fileURLToPath(new URL("./fixtures/static-assets-config.json", import.meta.url)) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   t.after(async () => {
@@ -41,12 +42,18 @@ test("server serves every startup module so the dashboard can leave its loading 
   assert.equal(gamesPage.status, 200);
   assert.match(await gamesPage.text(), /Back/);
   assert.equal((await fetch(`http://127.0.0.1:${port}/api/games?league=nba`)).status, 400);
+  const oldSeason = await fetch(`http://127.0.0.1:${port}/api/games?league=nfl&week=5&season=2025`);
+  assert.equal(oldSeason.status, 400);
+  assert.match((await oldSeason.json()).error, /current season/);
   assert.equal((await fetch(`http://127.0.0.1:${port}/api/game?league=nfl&id=invalid`)).status, 400);
+  for (const query of ["league=nfl&division=fbs", "league=college-football&division=other", "division=fcs"]) {
+    assert.equal((await fetch(`http://127.0.0.1:${port}/api/teams/search?${query}`)).status, 400);
+  }
   const catalogResponse = await fetch(`http://127.0.0.1:${port}/api/teams`);
   assert.equal(catalogResponse.status, 200);
   const catalog = await catalogResponse.json();
   assert.equal(catalog.defaultKey, "nfl:dal");
-  assert.deepEqual(catalog.teams.map((team) => team.name), ["Dallas Cowboys", "Texas Longhorns", "UTSA Roadrunners"]);
+  assert.deepEqual(catalog.teams.map((team) => team.key), ["nfl:dal", "college-football:251"]);
   assert.equal((await fetch(`http://127.0.0.1:${port}/api/scoreboard?team=nfl:unknown`)).status, 400);
   for (const [game, count] of [["nfl", 187], ["college", 215]]) {
     const response = await fetch(`http://127.0.0.1:${port}/api/demo?game=${game}`);

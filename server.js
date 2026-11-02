@@ -6,7 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { loadConfig } from "./src/config.js";
 import { createTeamSelection } from "./src/team-selection.js";
 import { createReplayFrames, REPLAY_GAMES } from "./src/replay.js";
-import { createGameBrowser, isFootballLeague } from "./src/game-browser.js";
+import { createGameBrowser, isFootballLeague, isValidGameWeek } from "./src/game-browser.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -80,12 +80,14 @@ const server = createServer(async (request, response) => {
 
   if (pathname === "/api/teams/search") {
     const league = url.searchParams.get("league") || undefined;
-    if (league && !["nfl", "college-football"].includes(league)) {
-      sendJson(response, 400, { error: "Choose NFL or NCAAF." });
+    const division = url.searchParams.get("division") || undefined;
+    if ((league && !["nfl", "college-football"].includes(league))
+      || (division && (league !== "college-football" || !["fbs", "fcs"].includes(division)))) {
+      sendJson(response, 400, { error: "Choose NFL, NCAAF FBS, or NCAAF FCS." });
       return;
     }
     try {
-      sendJson(response, 200, { teams: await teamSelection.searchTeams(league) });
+      sendJson(response, 200, { teams: await teamSelection.searchTeams(league, division) });
     } catch {
       sendJson(response, 503, { error: "Team search is unavailable. Please try again." });
     }
@@ -100,12 +102,20 @@ const server = createServer(async (request, response) => {
   if (pathname === "/api/games" || pathname === "/api/game") {
     const league = url.searchParams.get("league");
     const id = url.searchParams.get("id");
-    if (!isFootballLeague(league) || (pathname === "/api/game" && !/^\d{1,15}$/.test(id ?? ""))) {
+    const weekParam = url.searchParams.get("week");
+    const week = weekParam === null ? null : Number(weekParam);
+    const invalidWeek = pathname === "/api/games" && weekParam !== null && !isValidGameWeek(league, week);
+    if (pathname === "/api/games" && url.searchParams.has("season")) {
+      sendJson(response, 400, { error: "Only the current season is supported." });
+      return;
+    }
+    if (!isFootballLeague(league) || invalidWeek
+      || (pathname === "/api/game" && !/^\d{1,15}$/.test(id ?? ""))) {
       sendJson(response, 400, { error: "Choose a valid NFL or NCAAF game." });
       return;
     }
     try {
-      sendJson(response, 200, await (pathname === "/api/games" ? gameBrowser.list(league) : gameBrowser.watch(league, id)));
+      sendJson(response, 200, await (pathname === "/api/games" ? gameBrowser.list(league, week) : gameBrowser.watch(league, id)));
     } catch {
       sendJson(response, 503, { error: "The game feed is unavailable right now. Please try again." });
     }

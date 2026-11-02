@@ -89,6 +89,25 @@ try {
       if (row.getBoundingClientRect().height / (display.getBoundingClientRect().width / 1920) < 280)
         errors.push('field/drive row below 280 design pixels');
       for (const selector of ['.score-panel', '.gamecast-layout']) inside(document.querySelector(selector), display, selector);
+      const field = document.querySelector('.football-field');
+      const fieldWrap = document.querySelector('.field-wrap');
+      if (field && fieldWrap) {
+        inside(field, fieldWrap, 'field SVG');
+        const svg = field.getBoundingClientRect(), panel = fieldWrap.getBoundingClientRect();
+        const scoreHeight = document.querySelector('.score-panel').getBoundingClientRect().height;
+        if (innerWidth === 1920 && innerHeight === 1200 && scoreHeight < 310 && Math.abs(panel.height - 550) > 1)
+          errors.push('field/drive row is not 550px at native size (' + panel.height + ')');
+        if (innerWidth === 1920 && innerHeight === 1200 && scoreHeight < 310 && Math.abs(svg.height - 532) > 1)
+          errors.push('field viewport is not 532px at native size (' + svg.height + ')');
+      }
+      const next = document.querySelector('.next-game'), leaders = document.querySelector('.game-leaders');
+      const status = document.querySelector('.footer-bar .feed-status');
+      if (shown(next) && shown(leaders) && next.getBoundingClientRect().top < leaders.getBoundingClientRect().bottom - 1)
+        errors.push('Next Up overlaps Game Leaders');
+      if (shown(next) && next.getBoundingClientRect().bottom > status.getBoundingClientRect().top + 1)
+        errors.push('Next Up overlaps feed status');
+      if (shown(leaders) && leaders.getBoundingClientRect().bottom > status.getBoundingClientRect().top + 1)
+        errors.push('Game Leaders overlaps feed status');
       for (const selector of ['.team-name', '.score-number', '.clock-time', '.clock-period', '#kickoff-countdown-value']) {
         for (const el of document.querySelectorAll(selector)) {
           if (!shown(el)) continue;
@@ -104,6 +123,14 @@ try {
     }
     const grid = document.querySelector('.games-grid');
     if (grid) {
+      const browser = document.querySelector('.games-browser');
+      const footer = document.querySelector('.games-footer');
+      inside(footer, browser, 'scores footer');
+      const footerRect = footer.getBoundingClientRect();
+      if (footerRect.bottom < innerHeight - 20 || footerRect.bottom > innerHeight + 1)
+        errors.push('scores freshness not at bottom of viewport');
+      if (document.querySelector('.games-list').getBoundingClientRect().bottom > footerRect.top + 1)
+        errors.push('scores list overlaps freshness footer');
       if (innerWidth === 1920 && getComputedStyle(grid).gridTemplateColumns.split(' ').length !== 3)
         errors.push('scores should have three columns at native width');
       if (document.documentElement.scrollWidth > innerWidth) errors.push('horizontal page overflow');
@@ -152,12 +179,26 @@ try {
         dpr: devicePixelRatio }, transform: document.querySelector('.mount')?.style.transform,
         page: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight },
         cardCount: document.querySelectorAll('.game-card').length,
+        cardsInViewport: [...document.querySelectorAll('.game-card')].filter(card => {
+          const r = card.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight;
+        }).length,
         gridColumns: document.querySelector('.games-grid') && getComputedStyle(document.querySelector('.games-grid')).gridTemplateColumns,
         displayRect: document.querySelector('.display') && rect(document.querySelector('.display')),
+        scorePanelRect: document.querySelector('.score-panel') && rect(document.querySelector('.score-panel')),
+        fieldPanelRect: document.querySelector('.field-wrap') && rect(document.querySelector('.field-wrap')),
+        fieldRect: document.querySelector('.football-field') && rect(document.querySelector('.football-field')),
+        playContentRect: document.querySelector('.drive-content') && rect(document.querySelector('.drive-content')),
         footerRect: document.querySelector('.footer-bar') && rect(document.querySelector('.footer-bar')),
+        nextRect: document.querySelector('.next-game') && visible(document.querySelector('.next-game')) && rect(document.querySelector('.next-game')),
+        leadersRect: document.querySelector('.game-leaders') && visible(document.querySelector('.game-leaders')) && rect(document.querySelector('.game-leaders')),
+        gamesFooterRect: document.querySelector('.games-footer') && rect(document.querySelector('.games-footer')),
         brokenImages: [...document.images].filter(image => image.complete && !image.naturalWidth).map(image => image.src),
         samples };
     })()`);
+    if (verify && ["04-dashboard-replay-native", "10-dashboard-college-native"].includes(name)) {
+      checks.push({ name: `${name}-field-target`, errors: details.fieldRect.height < 470
+        ? [`replay field below 470 native pixels (${details.fieldRect.height})`] : [] });
+    }
     const { data } = await call("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
     await writeFile(join(output, `${name}.png`), Buffer.from(data, "base64"));
     captures.push({ name, notes, ...details });
@@ -184,6 +225,16 @@ try {
   await evaluate(`(() => { for(let i=0;i<35;i++) document.querySelector('#demo-next').click(); })()`);
   await evaluate("new Promise(resolve => setTimeout(resolve, 3500))");
   await capture("04-dashboard-replay-native", "Bundled NFL replay, play 36; page captured without injected styles.");
+  if (verify) {
+    const hiddenWhenTight = await evaluate(`(() => {
+      const next = document.querySelector('.next-game');
+      next.hidden = false;
+      const hidden = getComputedStyle(next).display === 'none';
+      next.hidden = true;
+      return hidden;
+    })()`);
+    checks.push({ name: 'replay-footer-next-up-fallback', errors: hiddenWhenTight ? [] : ['Next Up must yield to leaders in a short replay footer'] });
+  }
   await metrics(1920, 1200, 2);
   await capture("05-dashboard-replay-2x", "Same replay at DPR 2 for detail inspection.");
   await metrics();
@@ -201,6 +252,11 @@ try {
   await capture("07-countdown-native", "Built-in simulated kickoff countdown.");
   await navigate("/", "document.querySelector('.score-panel')?.getAttribute('aria-busy') === 'false'");
   await capture("08-dashboard-current-native", "Current configured team; server API data, no replay toolbar.");
+  await evaluate("document.querySelector('#team-picker-toggle').click()");
+  await waitFor("document.querySelector('#team-picker-toggle').getAttribute('aria-expanded') === 'true' && !document.querySelector('#team-menu').hidden");
+  await capture("15-favorites-menu-native", "Selected favorite opens the same team buttons in a vertical dropdown.");
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))");
+  if (!await evaluate("document.querySelector('#team-menu').hidden")) throw new Error("Escape must close the favorites dropdown");
   await evaluate("document.querySelector('#team-search-open').click()");
   await waitFor("document.querySelectorAll('.team-search-result').length > 0");
   await capture("09-team-search-native", "Actual team search dialog; no changes to favorites.");

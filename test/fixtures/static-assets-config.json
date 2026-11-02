@@ -1,0 +1,17 @@
+{
+  "timeZone": "America/Chicago",
+  "favorites": [
+    {
+      "teamUrl": "https://www.espn.com/nfl/team/_/name/dal/dallas-cowboys",
+      "name": "Dallas Cowboys",
+      "mascot": "Cowboys",
+      "logo": "https://example.com/cowboys.png"
+    },
+    {
+      "teamUrl": "https://www.espn.com/college-football/team/_/id/251/texas-longhorns",
+      "name": "Texas Longhorns",
+      "mascot": "Longhorns",
+      "logo": "https://example.com/longhorns.png"
+    }
+  ]
+}

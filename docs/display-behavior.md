@@ -11,34 +11,46 @@ its internal spacing and typography remain based on the 1920 × 1200 design.
 The broadcast-style score panel groups each team with its score, puts the live
 clock between the scores, and keeps possession/down/distance in a full-width strip.
 Kickoff date and time remain at the top left beside the boxed broadcast listing.
+The selected favorite normally appears as one button in that row; tapping it opens
+the favorite-team list beneath the score panel. After removing the active favorite,
+the game stays on screen and the button shows the first remaining favorite.
+**Scores** sits beside the game status.
 The field takes two-thirds of the gamecast width, with the full scrolling drive
-panel in the remaining third. The field has no heading, legend, or footer caption, leaving more
-room for the diagram. Three compact game-leader columns sit below it; replay
-controls reserve their own space without clipping the footer.
-The field preserves its native **1000:440 aspect ratio** within the available
-gamecast row, without stretching or cropping the field, logos, or markers. The
-row yields height to the main score information and fully reserved footer; the
-field is centered with extra horizontal inset when space is tighter, such as
-during replay or with long team names. Replay uses a compact two-column toolbar,
-and long drives scroll without enlarging the row. A 12px bottom inset keeps
-the feed-status line inside the display.
+panel in the remaining third. Both panels share a **550px row** at the native
+1920 × 1200 canvas, including borders and inset; the 1206px-wide SVG viewport
+stays about **532px high** in replay, live, halftime, countdown and between-game
+views. The field has no heading, legend, or footer caption. It preserves its
+native **1000:440 aspect ratio** without stretching or cropping the field, logos,
+or markers. The footer takes the remaining height; a genuine Next Up matchup
+appears below the three game-leader columns when that height permits. With replay
+controls or unusually tall score text, Next Up yields to leaders and feed status,
+and the row can shrink as a last resort rather than clipping the footer. Replay
+uses a compact two-column toolbar, and long drives scroll without enlarging the
+row. A 12px bottom inset keeps the feed-status line inside the display.
 
 ### Distance-first typography
 
 The semantic `--type-*` tokens at the top of `public/styles.css` distinguish
 distance-critical information from close-up detail. At native landscape size,
-dashboard scores use 144px type, clock 72px, quarter/halftime 40px, and team names
-and possession/down/distance 48px. Kickoff countdown digits use 120px; event
-headlines use 80px, with 96px updated scores for touchdown takeovers. Play
-descriptions and full player stats retain 22–25px detail type. The field diagram
-retains SVG-coordinate lettering rather than inheriting the HTML type scale.
+dashboard scores use 132px type, the clock 60px, quarter/halftime 32px, team
+names 42px, and possession/down/distance 38px. Kickoff countdown digits use
+104px; event headlines use 68px, with 84px updated scores for touchdown and
+field-goal takeovers. The scores-page title, play-panel headings and drive
+subheadings use 36px, 26px and 22px respectively. Play descriptions and full
+player stats retain 22–25px detail type. The field diagram retains
+SVG-coordinate lettering rather than inheriting the HTML type scale.
 
 The **Scores** browser uses three columns at the target 1920px viewport, nearly
 the full display width, and vertically scrolls to retain the full slate. Cards
-use 96px scores, 48px team names, 32px status/kickoff/network text, and 64px logos;
-league controls use 28px type. Long names and broadcast listings wrap. Only
+use 76px scores, 36px team names, 24px status/kickoff/network text, and 52px logos;
+league controls use 24px type. Long names and broadcast listings wrap. Only
 this scrolling page reflows into two or one columns on smaller windows; the
-main dashboard remains a uniformly scaled fixed canvas.
+main dashboard remains a uniformly scaled fixed canvas. The scores-page title,
+league selector, refresh and Back controls remain at the top. The list scrolls
+independently, with feed freshness or a delay/error warning pinned at the
+bottom-right in the same style as the dashboard feed status. The week selector
+shows regular-season weeks in ESPN's current season; it does not select past
+seasons. Changing weeks cancels the previous browser request.
 
 Surfaces retain the GitHub Dark Dimmed palette. Helper text, placeholders and
 feed freshness share a stronger `--muted` foreground rather than the former
@@ -53,7 +65,8 @@ extra feed requests. At zero it waits at `00:00:00` until ESPN confirms play, th
 restores the score. Unknown/TBD, postponed, and canceled kickoffs do not get a
 countdown. If only an upcoming game is available, it can display that game instead.
 Game Leaders remain beneath the last completed game when its player stats are
-available; the Next Up panel returns when the upcoming matchup takes over for
+available; Next Up can appear beneath them when the next matchup is known and
+space permits, and remains on its own when the upcoming matchup takes over for
 the countdown. The season is fetched dynamically; no particular matchup is hard-coded.
 
 The browser polls every **five minutes** normally, switching to **10 seconds**
@@ -76,7 +89,7 @@ does not preserve the previous game data.
 
 - The **away team is always on the left**, and the **home team is on the right**,
   including their scores.
-- The header follows your selected team. Midfield displays the designated home
+- The favorite button normally follows your chosen team. Midfield displays the designated home
   team's logo. The left end zone uses the away team's color and mascot; the right
   uses the home team's color and mascot. End zones use each team's primary
   color, including green teams. When the primaries are perceptually close, only
@@ -200,13 +213,13 @@ font download is required at runtime.
 
 ## Next matchup and broadcasts
 
-Outside live play, Next Up shows kickoff details, the listed TV/streaming network, and compact
+When a next matchup is available, Next Up shows kickoff details, the listed TV/streaming network, and compact
 win-chance percentages from **ESPN Analytics' Matchup Predictor**, matched by
 team ID. These are **pregame model probabilities**, not betting odds or a
 live win-probability graph. Missing or invalid values show as unavailable;
 the app does not infer percentages. NFL values may not total 100% because
 of a tie probability.
-During a live game, this space instead compares passing, rushing, and receiving
+Game Leaders compare passing, rushing, and receiving
 yardage leaders in three columns: **Passing**, **Rushing**, and **Receiving**.
 Each column stacks the away player above the home player, with team logos,
 abbreviations, headshots, name and position, completions/attempts

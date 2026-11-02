@@ -137,10 +137,12 @@ sessions have different autostart mechanisms. See Raspberry Pi's
 [official kiosk tutorial](https://www.raspberrypi.com/tutorials/how-to-use-a-raspberry-pi-in-kiosk-mode/)
 for OS-specific guidance. Exit kiosk mode with **Alt+F4** when a keyboard is attached.
 
-### Enable the on-screen keyboard for team search
+### On-screen keyboard setup (for future text entry)
 
-On a touchscreen-only Pi, Chromium needs the desktop's on-screen keyboard to
-type into **Find your teams**. For the **labwc / Wayland** setup above:
+The team search field is currently hidden; choose a league or division and
+scroll to add a team instead. No keyboard is needed for the team picker.
+If text entry is restored in a future version, Chromium on a touchscreen-only
+Pi needs the desktop's on-screen keyboard. For the **labwc / Wayland** setup above:
 
 1. Check whether Squeekboard is installed and running:
 
@@ -177,7 +179,7 @@ type into **Find your teams**. For the **labwc / Wayland** setup above:
    ```
 
 3. Restart the kiosk browser or reboot the Pi to apply the flags. Open the
-   team-search dialog and tap the search field on the touchscreen to test it.
+   a visible text field on the touchscreen to test it.
 
    When launching the kiosk manually over SSH, connect it to the existing
    desktop session (replace `1000` with the Pi desktop user's `id -u` and

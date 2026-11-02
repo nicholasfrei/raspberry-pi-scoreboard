@@ -320,14 +320,9 @@ function updateBrand(payload) {
   const team = payload.team;
   timeZone = payload.timeZone ?? "America/Chicago";
   selectedTeamId = team.id;
-  const leagueName = payload.league === "nfl" ? "NFL" : "NCAAF";
   document.title = `${team.name} Football Scoreboard`;
   document.querySelector(".mount").setAttribute("aria-label", `${team.name} football scoreboard`);
   document.documentElement.style.setProperty("--team-color", team.color);
-  document.querySelector("#brand-location").textContent = team.location;
-  document.querySelector("#brand-name").textContent = team.mascot.toUpperCase();
-  document.querySelector("#league-name").textContent = leagueName;
-  setTeamLogo(document.querySelector("#brand-logo"), team);
 }
 
 function fitEndzoneLabels() {
@@ -609,9 +604,9 @@ function renderNextDetails(game) {
   renderPredictor(document.querySelector("#next-predictor"), game);
 }
 
-function renderLeaders(game, demo = false) {
+function renderLeaders(game, demo = false, hasNextMatchup = false) {
   const visible = showGameLeaders(game, demo);
-  document.querySelector(".next-game").hidden = visible;
+  document.querySelector(".next-game").hidden = visible && !hasNextMatchup;
   const section = document.querySelector("#game-leaders");
   section.hidden = !visible;
   const leaderPredictor = document.querySelector("#leader-predictor");
@@ -699,7 +694,7 @@ function updateGame(game, nextGame, demo = false) {
   const featuredGame = watchedGame ? game : nextGame;
   document.querySelector(".next-label").textContent = watchedGame ? "MATCHUP" : "NEXT UP";
   renderNextDetails(featuredGame);
-  renderLeaders(game, demo);
+  renderLeaders(game, demo, Boolean(featuredGame) && !demo);
   if (!game) {
     ballPlacement.reset();
     document.querySelector("#football-marker").setAttribute("visibility", "hidden");
@@ -822,7 +817,6 @@ async function refreshScoreboard() {
     updateBrand(payload);
     updateGame(ballPositionTracker.observe(payload), payload.nextGame);
     updateHighlights(payload);
-    document.querySelector("#season-year").textContent = payload.season ?? "";
     setFeedState(payload.stale ? "stale" : "fresh", payload.refreshedAt);
     if (payload.gamecastUnavailable) elements.feedLabel.textContent += " · GAMECAST UNAVAILABLE";
     if (payload.stale) {
@@ -927,7 +921,6 @@ async function startDriveDemo() {
       renderedIllustratedPlayId = null;
       updateBrand(frames[0]);
       document.title = `Game Replay · ${frames[0].team.name} Football Scoreboard`;
-      document.querySelector("#season-year").textContent = frames[0].season;
       render();
     } catch {
       if (requestId !== loadId) return;
@@ -986,7 +979,6 @@ async function startCountdownDemo() {
     };
     updateBrand(frame);
     document.title = `Countdown Preview · ${frame.team.name} Football Scoreboard`;
-    document.querySelector("#season-year").textContent = frame.season;
     updateGame(game, game);
     elements.feedLabel.textContent = "SAMPLE MATCHUP · NOT LIVE";
     window.setInterval(updateCountdown, 1000);
@@ -1018,7 +1010,6 @@ async function startHalftimeDemo() {
       ball: null, possessionTeamId: null, fieldContext: null, drives: [], highlights: [] };
     updateBrand(frame);
     document.title = `Halftime Preview · ${frame.team.name} Football Scoreboard`;
-    document.querySelector("#season-year").textContent = frame.season;
     updateGame(game, null);
     elements.gameStatusText.textContent = "PREVIEW";
     elements.gameStatus.classList.remove("is-live");

@@ -99,3 +99,16 @@ test("missing leaders keep the correct team slot and yardage fallback without in
   assert.equal(querySelector(".next-game").hidden, false);
   assert.equal(querySelector("#leader-list").children.length, 0);
 });
+
+test("Next Up sits below leaders only when an actual next matchup is available", async () => {
+  const { render, querySelector } = await leaderView();
+  const game = { state: "final", homeAway: "away", selectedTeam: away, opponent: home,
+    leaders: [{ category: "passingYards", leaders: [{ teamId: away.id, shortName: "D. Prescott" }] }] };
+  render(game, false, true);
+  assert.equal(querySelector("#game-leaders").hidden, false);
+  assert.equal(querySelector(".next-game").hidden, false);
+  render(game, false, false);
+  assert.equal(querySelector(".next-game").hidden, true);
+  render({ ...game, state: "scheduled" }, false, false);
+  assert.equal(querySelector(".next-game").hidden, false, "non-leader views retain their schedule panel");
+});

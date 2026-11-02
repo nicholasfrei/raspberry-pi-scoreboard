@@ -9,7 +9,8 @@ Verified October 26, 2026. `src/branding.js` overrides provider colors with the
 school-published values below **only in the college-football league**. NFL teams
 use ESPN's team metadata and original artwork. Numeric IDs overlap between
 leagues; an NFL ID must never use a college override. The selected team in
-`config.json` controls the header, while the home team controls the field.
+`config.json` supplies the default favorites; the selected team colors its
+button accent, while the home team controls the field.
 Original logo artwork is displayed without
 recoloring, stretching, mirroring, or replacing it with an invented monogram.
 End-zone names are plain display text, not reproductions of proprietary wordmarks.
