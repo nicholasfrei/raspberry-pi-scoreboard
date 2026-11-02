@@ -136,9 +136,9 @@ test("team headings use full NFL names while retaining college event rankings an
   assert.equal(querySelector("#home-record").textContent, "5-2 (2-2 SEC)");
 });
 
-test("score possession footballs match the field football's displayed size", async () => {
+test("score possession footballs reserve space beside a shared, wider clock track", async () => {
   const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
-  assert.match(css, /\.score-readout\s*\{[^}]*grid-template-columns: 54px minmax\(0, 1fr\) 156px minmax\(0, 1fr\) 54px;/);
+  assert.match(css, /\.score-readout\s*\{[^}]*grid-template-columns: 54px minmax\(0, 1fr\) var\(--clock-width\) minmax\(0, 1fr\) 54px;/);
   assert.match(css, /\.possession-ball\s*\{[^}]*width: 100%;[^}]*height: auto;/);
 });
 
@@ -148,7 +148,7 @@ test("the broadcast layout preserves the boxed channel, full drive list, and com
   assert.match(html, /id="game-broadcast" class="broadcast-badge"/);
   assert.match(html, /id="drive-content" class="drive-content">\s*<ol id="recent-plays"/);
   assert.match(css, /\.drive-content\s*\{[^}]*min-height: 0;[^}]*overflow-y: auto;/);
-  assert.match(css, /\.gamecast-layout\s*\{[^}]*flex: none;[^}]*min-height: 0;/);
+  assert.match(css, /\.gamecast-layout\s*\{[^}]*flex: 1 1 0;[^}]*min-height: 0;/);
   assert.match(css, /\.gamecast-layout\s*\{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\);/);
   assert.doesNotMatch(html, /field-heading|field-direction|field-legend|field-drive-caption|THE FIELD/);
   assert.doesNotMatch(source, /#field-direction/);

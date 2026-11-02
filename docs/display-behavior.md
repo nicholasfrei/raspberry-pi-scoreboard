@@ -15,12 +15,35 @@ The field takes two-thirds of the gamecast width, with the full scrolling drive
 panel in the remaining third. The field has no heading, legend, or footer caption, leaving more
 room for the diagram. Three compact game-leader columns sit below it; replay
 controls reserve their own space without clipping the footer.
-The field's native **1000:440 aspect ratio** determines its panel height in every
-view; the panel does not stretch to fill leftover vertical space. Its frame and
-the SVG's safe edges therefore stay evenly inset on all four sides, without
-stretching or cropping the field, logos, or markers. The score panel absorbs spare
-vertical space instead. Replay uses a compact two-column toolbar rather than a
-different field size, and long drives scroll without changing the field height.
+The field preserves its native **1000:440 aspect ratio** within the available
+gamecast row, without stretching or cropping the field, logos, or markers. The
+row yields height to the main score information and fully reserved footer; the
+field is centered with extra horizontal inset when space is tighter, such as
+during replay or with long team names. Replay uses a compact two-column toolbar,
+and long drives scroll without enlarging the row. A 12px bottom inset keeps
+the feed-status line inside the display.
+
+### Distance-first typography
+
+The semantic `--type-*` tokens at the top of `public/styles.css` distinguish
+distance-critical information from close-up detail. At native landscape size,
+dashboard scores use 144px type, clock 72px, quarter/halftime 40px, and team names
+and possession/down/distance 48px. Kickoff countdown digits use 120px; event
+headlines use 80px, with 96px updated scores for touchdown takeovers. Play
+descriptions and full player stats retain 22–25px detail type. The field diagram
+retains SVG-coordinate lettering rather than inheriting the HTML type scale.
+
+The **Scores** browser uses three columns at the target 1920px viewport, nearly
+the full display width, and vertically scrolls to retain the full slate. Cards
+use 96px scores, 48px team names, 32px status/kickoff/network text, and 64px logos;
+league controls use 28px type. Long names and broadcast listings wrap. Only
+this scrolling page reflows into two or one columns on smaller windows; the
+main dashboard remains a uniformly scaled fixed canvas.
+
+Surfaces retain the GitHub Dark Dimmed palette. Helper text, placeholders and
+feed freshness share a stronger `--muted` foreground rather than the former
+low-contrast gray. A larger pixel count or Retina screenshot does not establish
+physical readability: check the 10-inch panel at the actual viewing distance.
 
 The app prioritizes a live game for the selected team. Between games, it shows
 the most recent final and previews the next matchup. **24 hours before kickoff**,

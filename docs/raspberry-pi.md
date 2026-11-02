@@ -2,6 +2,13 @@
 
 [Documentation](README.md) · [Project overview](../README.md)
 
+> **10-inch Touch Display 2 compatibility:** the current [official product
+> specifications](https://www.raspberrypi.com/products/touch-display-2/) require
+> a **Pi 5 or compatible Compute Module** for the 1200 × 1920 10-inch panel.
+> The Pi 4 parts/power/cabling examples below are not a compatible build list
+> for that panel. Use landscape 1920 × 1200 for this app; see the
+> [distance-readability review](reviews/readability/README.md) before mounting.
+
 Turn a small screen into an always-on shelf or wall scoreboard. Start by
 [running the app on your computer](../README.md#run-locally), then bench-test
 the Pi and display before building an enclosure. The app renders the whole
