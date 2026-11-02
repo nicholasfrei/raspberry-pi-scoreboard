@@ -109,7 +109,10 @@ feed is stale or offline.
 The possession caption omits the “last reported play” suffix; source metadata remains
 in the data model. During a fresh-feed timeout or temporary position gap, the
 display holds the last confirmed ball spot, possession, and line to gain rather
-than hiding them or jumping to a timeout marker's placeholder yardage. A timeout
+than hiding them or jumping to a timeout marker's placeholder yardage. A pause
+immediately following the last observed play also cannot replace the retained
+drive or possession with placeholder data. If intervening plays are visible,
+normal drive and possession checks still apply. A timeout
 shows **TIMEOUT** beside the retained position. If there is no confirmed
 spot yet, the waiting caption is **TIMEOUT · awaiting ball position**;
 this is a display waiting state, not confirmation of a TV commercial break.
@@ -394,7 +397,7 @@ they are not an offline demo. Reload the URL to play one again.
 ## Validation limits
 
 Automated tests cover live situation behavior with synthetic data and replay
-**50 full NFL and 50 full NCAAF games**, with 18,379 saved plays and both
+**62 full NFL and 68 full NCAAF games**, with 23,849 saved plays and both
 teams' perspectives. They exercise penalties, nullified plays, turnovers,
 missed/blocked field goals, bundled conversions, period changes, and overtime.
 The [complete fixtures](../test/fixtures/games/README.md) are historical summary

@@ -1,6 +1,6 @@
 # Complete game fixtures
 
-Fifty NFL and fifty NCAAF **complete ESPN game summaries**,
+Sixty-two NFL and sixty-eight NCAAF **complete ESPN game summaries**,
 gzip-compressed to keep the repository small. Each includes every reported drive
 and play, scoring plays, team data, box scores, and all other returned fields.
 `manifest.json` records source/game URLs, capture times, SHA-256 hashes of the
@@ -75,7 +75,19 @@ The new NFL snapshots include defensive fumble-return touchdowns and a
 kickoff-return touchdown. The [manifest](manifest.json) lists every matchup,
 source URL, capture timestamp, hash, and play count.
 
-Total: **18,379 unique plays**. The corpus includes holding, false starts,
+## October 29–November 1, 2026 ranked slate
+
+Added 18 completed NCAAF Top 25 matchups from October 31 (including the
+Texas State–Boise State game that kicked off November 1 UTC) and 12 completed
+NFL games from October 29–November 1: **5,470 additional plays**. The two
+remaining NFL games on this slate, Eagles–Commanders (`401873035`) and
+Bears–Seahawks (`401873036`), were still scheduled when captured and cannot
+yet meet the completed-game fixture requirements. The [manifest](manifest.json)
+lists every captured matchup. The new plays include NFL overtime and a safety,
+college overtime, nullified punt-return touchdowns with enforced penalties,
+and a declined foul followed by a separately enforced identical foul.
+
+Total: **23,849 unique plays**. The corpus includes holding, false starts,
 pass interference, roughing the passer, offsetting penalties, intentional
 grounding, nullified plays, sacks, interceptions, own/opponent fumble recoveries,
 punts/returns, missed/blocked field goals, touchdowns with bundled XP/two-point

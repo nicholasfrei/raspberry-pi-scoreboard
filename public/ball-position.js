@@ -59,10 +59,15 @@ export function createBallPositionTracker() {
       const newPlay = !olderPlay && context.lastPlayId != null && context.lastPlayId !== previous?.lastPlayId;
       const resetEvent = newPlay && (context.scoring || context.turnover
         || /Touchdown|Safety|Kickoff|Punt|Interception|Fumble|Field Goal|Extra Point|End of Game/i.test(context.lastPlayType ?? ""));
+      // A pause can be attached to a different drive or carry placeholder
+      // possession data. Ignore those fields only when no intervening play is
+      // visible; otherwise they may reflect football missed between polls.
+      const adjacentPause = context.pause && !olderPlay && !context.scoring && !context.turnover
+        && (orderedComparison === null || orderedComparison <= 1);
       const canHold = previous?.key === key && previous.ball && !resetEvent
         && previous.score === score
-        && !(context.driveId && previous.driveId && context.driveId !== previous.driveId)
-        && !(possession && possession !== previous.possessionTeamId);
+        && (adjacentPause || !(context.driveId && previous.driveId && context.driveId !== previous.driveId))
+        && (adjacentPause || !(possession && possession !== previous.possessionTeamId));
 
       // A timeout's spot must not move an already confirmed ball. Otherwise,
       // fresh positions always win, including penalties, punts and turnovers.
@@ -73,7 +78,7 @@ export function createBallPositionTracker() {
         ? ball.direction === "right" ? away.id : ball.direction === "left" ? home.id : null : null);
       previous = {
         key, score, ball: ball ? { ...ball } : null, possessionTeamId,
-        driveId: context.driveId ?? (canHold ? previous.driveId : null),
+        driveId: held && adjacentPause ? previous.driveId : context.driveId ?? (canHold ? previous.driveId : null),
         lastPlayId: olderPlay || context.lastPlayId == null ? previous?.lastPlayId ?? null : context.lastPlayId,
         lastPlayAt: olderPlay || context.lastPlayId == null ? previous?.lastPlayAt ?? null : context.lastPlayAt,
         lastPlaySequence: olderPlay || context.lastPlayId == null ? previous?.lastPlaySequence ?? null : sequence,

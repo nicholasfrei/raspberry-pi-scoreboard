@@ -52,16 +52,21 @@ function replaySummary(fixture, index) {
   };
 }
 
-test("fixture corpus contains 50 full NFL and 50 full NCAAF games, including the requested examples", () => {
-  assert.equal(fixtures.length, 100);
-  for (const league of ["nfl", "college-football"]) assert.equal(fixtures.filter(({ entry }) => entry.league === league).length, 50);
-  assert.equal(new Set(manifest.map((entry) => `${entry.league}:${entry.id}`)).size, 100);
+test("fixture corpus retains the original games and includes the completed October 29–November 1 slate", () => {
+  assert.equal(fixtures.length, 130);
+  assert.equal(fixtures.filter(({ entry }) => entry.league === "nfl").length, 62);
+  assert.equal(fixtures.filter(({ entry }) => entry.league === "college-football").length, 68);
+  assert.equal(new Set(manifest.map((entry) => `${entry.league}:${entry.id}`)).size, 130);
   for (const id of [
     "401873010", "401856732", "401873011", "401873013", "401873014", "401873018", "401873019",
     "401856840", "401856729", "401856728", "401858495", "401858500",
     "401872996", "401873021", "401858274", "401856730",
   ]) assert.ok(manifest.some((entry) => entry.id === id));
-  assert.equal(fixtures.reduce((sum, { plays }) => sum + plays.length, 0), 18_379);
+  for (const [league, ids] of [
+    ["nfl", ["401873023", "401873026", "401873031", "401873024", "401873030", "401873029", "401873027", "401873025", "401873028", "401873032", "401873033", "401873034"]],
+    ["college-football", ["401858282", "401858509", "401856734", "401858501", "401859185", "401856848", "401858508", "401856843", "401856737", "401856735", "401856842", "401858284", "401858278", "401858505", "401860908", "401856733", "401856847", "401858502"]],
+  ]) for (const id of ids) assert.ok(manifest.some((entry) => entry.league === league && entry.id === id), `${league}:${id}`);
+  assert.equal(fixtures.reduce((sum, { plays }) => sum + plays.length, 0), 23_849);
   assert.ok(manifest.some((entry) => entry.league === "nfl" && entry.periods.includes(5)));
   assert.ok(manifest.some((entry) => entry.league === "college-football" && entry.periods.includes(6)));
 });
@@ -280,7 +285,25 @@ test("every separately recorded scoring play has one correctly attributed primar
       total++;
     }
   }
-  assert.equal(total, 864);
+  assert.equal(total, 1_142);
+});
+
+test("new college punt-return nullifications and declined-then-enforced fouls retain only the real penalty", () => {
+  for (const [gameId, playId, type, yards] of [
+    ["401856737", "401856737305", "Illegal Block in Back", 8],
+    ["401856842", "401856842583", "Holding", 10],
+    ["401856735", "401856735761", "Holding", 10],
+  ]) {
+    const fixture = fixtures.find(({ entry }) => entry.id === gameId);
+    const play = fixture.plays.find((item) => item.id === playId);
+    const events = gameHighlights([play], fixture.summary.scoringPlays,
+      [fixture.entry.homeTeamId, fixture.entry.awayTeamId]);
+    assert.equal(events.length, 1, playId);
+    assert.equal(events[0].kind, "penalty", playId);
+    assert.equal(events[0].penaltyType, type, playId);
+    assert.equal(events[0].penaltyYards, yards, playId);
+    assert.equal(events[0].teamId, null, playId);
+  }
 });
 
 test("every newly eligible saved play reaches the browser tracker, independently of sequence reuse", () => {
@@ -346,10 +369,10 @@ test("actual penalties, nullified plays, scoring attribution, turnovers and miss
       // multiple fouls); an unverified penalty must not be celebrated.
       const ambiguous = ["401858497450", "401858497462", "401862809242", "401862809622"];
       const explicitCollegePenalty = entry.league === "college-football"
-        && (type === "Penalty" || ["401856729374", "401860907550", "40185683488"].includes(play.id))
+        && (type === "Penalty" || /\bTOUCHDOWN\s+nullified\b/i.test(play.text ?? "")
+          || ["401856729374", "401860907550", "40185683488"].includes(play.id))
         && !ambiguous.includes(play.id)
         && !play.penalty && /\bPENALTY\b/i.test(play.text)
-        && (!/\b(?:declined|offsetting)\b/i.test(play.text) || play.id === "401866476434")
         && reportedEnforcement(play);
       const confirmedBundledTouchdown = play.scoringPlay && play.scoringType?.name === "touchdown"
         && summary.scoringPlays.some((item) => item.id === play.id)

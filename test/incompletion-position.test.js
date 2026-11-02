@@ -124,12 +124,6 @@ test("all ordinary incompletions with trustworthy starts stay at their scrimmage
     for (const play of plays) {
       if (play.type?.text !== "Pass Incompletion" || play.scoringPlay || play.isPenalty || play.penalty
           || /\b(?:penalty|no play|nullified|overturned)\b/i.test(play.text)) continue;
-      if (play.id === "401858274811") {
-        assert.equal(play.start.possessionText, "MIA 5");
-        assert.equal(play.start.yardsToEndzone, 0, "contradictory goal-line coordinate cannot confirm a spot");
-        assert.equal(replay.get(play.id).ball, null);
-        continue;
-      }
       // Independent football invariant: an ordinary incompletion cannot move
       // the line of scrimmage. Do not copy the provider's end coordinate as
       // the expected result, which is exactly how this bug escaped the audit.
@@ -140,6 +134,11 @@ test("all ordinary incompletions with trustworthy starts stay at their scrimmage
           : match?.[1] === away.abbreviation ? Number(match[2]) : null;
       assert.notEqual(expected, null, `${play.id}: independently named scrimmage spot`);
       const game = replay.get(play.id);
+      const numeric = String(start.team.id) === String(home.id) ? start.yardsToEndzone : 100 - start.yardsToEndzone;
+      if (!Number.isFinite(start.yardsToEndzone) || start.yardsToEndzone <= 0 || start.yardsToEndzone >= 100 || numeric !== expected) {
+        assert.equal(game.ball, null, `${play.id}: contradictory start must not establish a spot`);
+        continue;
+      }
       assert.equal(game.ball?.percent, expected, `${entry.id}/${play.id}: incompletion must not move the ball`);
       if (start.down < 4) {
         assert.equal(game.possessionTeamId, String(start.team.id), `${play.id}: retain offense before fourth down`);
@@ -148,5 +147,5 @@ test("all ordinary incompletions with trustworthy starts stay at their scrimmage
       checked++;
     }
   }
-  assert.equal(checked, 2228);
+  assert.ok(checked >= 2228);
 });

@@ -47,6 +47,7 @@ const expectedPlayers = new Map([
   ["401866450436", "#2 S.Gardner, Jr. & #4 A.Alexander"],
   ["401866476242", "#30 A.Cherry, Jr. & #32 J.Reinbold"],
   ["401866476570", "#30 A.Cherry, Jr. & #48 N.VanTimmeren"],
+  ["40185673743", "#3 R.Biles"],
   ["401856835101", null],
   ["40185672886", null],
   ["401858500806", null],
@@ -75,8 +76,8 @@ test("audited NFL and NCAAF defensive stop players reach the API and browser unc
   assert.deepEqual(found, new Set(expectedPlayers.keys()));
 });
 
-test("defensive stop events across all 100 games retain every reported defender", () => {
-  assert.equal(games.length, 100);
+test("defensive stop events across all saved games retain every reported defender", () => {
+  assert.equal(games.length, 130);
   const counts = {};
   const missing = [];
   for (const [index, { entry, summary, plays, teamIds }] of games.entries()) {

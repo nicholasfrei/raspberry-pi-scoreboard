@@ -49,7 +49,7 @@ test("all saved kneels avoid defensive tackle-for-loss alerts", async () => {
       checked++;
     }
   }
-  assert.equal(checked, 142);
+  assert.equal(checked, 180);
 });
 
 function rush(overrides = {}) {
