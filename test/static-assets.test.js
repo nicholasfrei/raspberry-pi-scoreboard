@@ -38,6 +38,12 @@ test("server serves every startup module so the dashboard can leave its loading 
   }
   await checkModule("/app.js");
   await checkModule("/games.js");
+  const dashboard = await fetch(`http://127.0.0.1:${port}/`);
+  for (const match of (await dashboard.text()).matchAll(/<link rel="stylesheet" href="([^"]+)"/g)) {
+    const stylesheet = await fetch(`http://127.0.0.1:${port}${match[1]}`);
+    assert.equal(stylesheet.status, 200, `${match[1]} must load for readable event layouts`);
+    assert.match(stylesheet.headers.get("content-type"), /text\/css/);
+  }
   const gamesPage = await fetch(`http://127.0.0.1:${port}/games`);
   assert.equal(gamesPage.status, 200);
   assert.match(await gamesPage.text(), /Back/);

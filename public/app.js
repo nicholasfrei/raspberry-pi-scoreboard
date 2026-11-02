@@ -1,5 +1,6 @@
 import { createHighlightTracker, highlightDetail, highlightDuration, HIGHLIGHT_LABELS } from "./highlights.js";
 import { endzoneTextLayout, fieldBranding } from "./field-branding.js";
+import { logoNeedsOutline } from "./logo-contrast.js";
 import { possessionBranding } from "./possession-branding.js";
 import { scoringPlayColor } from "./scoring-style.js";
 import { teamRecordLabel } from "./team-record.js";
@@ -12,6 +13,7 @@ import { driveSummaryLabel, playDownDistance } from "./drive-summary.js";
 import { createBallPlacement, ROUTE_DURATION_MS, RETURN_DELAY_MS, RETURN_DURATION_MS } from "./field-animation.js";
 import { startTeamPicker } from "./team-picker.js";
 import { winChanceTeams } from "./win-chance.js";
+import { CELEBRATION_TEAMS, celebrationPreview, renderTouchdownCelebration } from "./touchdown-celebrations.js";
 
 function fitDisplay() {
   const scale = displayScale(window.innerWidth, window.innerHeight);
@@ -208,6 +210,7 @@ function showHighlight(event, game, demo = false, duration = highlightDuration(e
   const logo = document.querySelector("#highlight-logo");
   logo.replaceChildren();
   if (team) setTeamLogo(logo, team);
+  renderTouchdownCelebration(overlay, event, game);
   overlay.style.setProperty("--event-color", event.kind === "penalty" ? "#efc744" : team?.color ?? "#454545");
   overlay.style.setProperty("--event-duration", `${duration}ms`);
   overlay.hidden = false;
@@ -285,7 +288,7 @@ function formatDate(value) {
 }
 
 function formatTime(value) {
-  return formatKickoff(value, { hour: "numeric", minute: "2-digit", timeZoneName: "short" }).toUpperCase();
+  return formatKickoff(value, { hour: "numeric", minute: "2-digit" }).toUpperCase();
 }
 
 function kickoffText(game) {
@@ -298,15 +301,19 @@ function kickoffText(game) {
   return `${formatDate(game.kickoffAt)} · ${formatTime(game.kickoffAt)}`;
 }
 
+function logoCandidates(team) {
+  return [...new Set([team?.defaultLogo, team?.logo, ...(team?.logos ?? [])].filter(Boolean))];
+}
+
 function setTeamLogo(container, team) {
   container.replaceChildren();
-  if (!team.logo) {
+  const logos = logoCandidates(team);
+  if (!logos.length) {
     container.textContent = team.abbreviation;
     return;
   }
   const image = document.createElement("img");
   image.alt = `${team.name} logo`;
-  const logos = [...new Set([team.logo, ...(team.logos ?? [])].filter(Boolean))];
   let index = 0;
   image.src = logos[index];
   image.addEventListener("error", () => {
@@ -355,14 +362,14 @@ function updateField(game) {
   fitEndzoneLabels();
   const logo = document.querySelector("#field-logo");
   const fallback = document.querySelector("#field-logo-fallback");
-  fallback.textContent = home.logo ? "" : home.abbreviation;
-  const logos = [...new Set([home.logo, ...(home.logos ?? [])].filter(Boolean))];
+  const logos = logoCandidates(home);
+  fallback.textContent = logos.length ? "" : home.abbreviation;
   let logoIndex = 0;
   logo.onerror = () => {
     if (++logoIndex < logos.length) logo.setAttribute("href", logos[logoIndex]);
     else { fallback.textContent = home.abbreviation; logo.removeAttribute("href"); }
   };
-  if (home.logo) logo.setAttribute("href", home.logo);
+  if (logos.length) logo.setAttribute("href", logos[0]);
   else logo.removeAttribute("href");
   updateBallMarkers(game);
 }
@@ -387,15 +394,30 @@ function updateBallMarkers(game) {
   pin.setAttribute("visibility", team ? "visible" : "hidden");
   const pinLogo = document.querySelector("#possession-pin-logo");
   const pinFallback = document.querySelector("#possession-pin-fallback");
-  const logos = [...new Set([team?.logo, ...(team?.logos ?? [])].filter(Boolean))];
+  const logos = logoCandidates(team);
   let pinLogoIndex = 0;
   pinFallback.textContent = logos.length ? "" : team?.abbreviation ?? "";
+  function showPinLogo(url) {
+    if (pinLogo.getAttribute("href") !== url) {
+      pinLogo.removeAttribute("filter");
+      pinLogo.setAttribute("href", url);
+    }
+    logoNeedsOutline(url).then((white) => {
+      if (pinLogo.getAttribute("href") !== url) return;
+      if (white) pinLogo.setAttribute("filter", "url(#pin-logo-outline)");
+      else pinLogo.removeAttribute("filter");
+    });
+  }
   pinLogo.onerror = () => {
-    if (++pinLogoIndex < logos.length) pinLogo.setAttribute("href", logos[pinLogoIndex]);
-    else { pinFallback.textContent = team?.abbreviation ?? ""; pinLogo.removeAttribute("href"); }
+    if (++pinLogoIndex < logos.length) showPinLogo(logos[pinLogoIndex]);
+    else {
+      pinFallback.textContent = team?.abbreviation ?? "";
+      pinLogo.removeAttribute("href");
+      pinLogo.removeAttribute("filter");
+    }
   };
-  if (logos.length) pinLogo.setAttribute("href", logos[0]);
-  else pinLogo.removeAttribute("href");
+  if (logos.length) showPinLogo(logos[0]);
+  else { pinLogo.removeAttribute("href"); pinLogo.removeAttribute("filter"); }
   if (game.ball) {
     const possession = document.createElement("span");
     possession.className = "possession-team";
@@ -1024,6 +1046,41 @@ async function startHalftimeDemo() {
   }
 }
 
+function startCelebrationDemo() {
+  const controls = document.querySelector("#celebration-controls");
+  const select = document.querySelector("#celebration-team");
+  controls.hidden = false;
+  elements.refreshButton.hidden = true;
+  elements.panel.setAttribute("aria-busy", "false");
+  for (const profile of CELEBRATION_TEAMS) {
+    const option = document.createElement("option");
+    option.value = profile.key;
+    option.textContent = `${profile.location} ${profile.mascot}`;
+    select.append(option);
+  }
+  const key = new URLSearchParams(location.search).get("team");
+  select.value = CELEBRATION_TEAMS.some((profile) => profile.key === key) ? key : CELEBRATION_TEAMS[0].key;
+  function render() {
+    const preview = celebrationPreview(select.value);
+    updateBrand(preview);
+    updateGame(preview.spotlight, null);
+    showHighlight(preview.event, preview.spotlight, true);
+    document.title = `Touchdown Preview · ${preview.team.name}`;
+    elements.gameStatusText.textContent = "PREVIEW";
+    elements.gameStatus.classList.remove("is-live");
+    elements.feedLabel.textContent = "SAMPLE SCORES · NOT LIVE";
+    document.querySelector("#recent-plays").firstElementChild.textContent = "Choose a team above, then replay its touchdown celebration. Live games and recorded replays use the same illustrations.";
+  }
+  select.addEventListener("change", () => {
+    const url = new URL(location.href);
+    url.searchParams.set("team", select.value);
+    history.replaceState(null, "", url);
+    render();
+  });
+  document.querySelector("#celebration-replay").addEventListener("click", render);
+  render();
+}
+
 const demo = new URLSearchParams(location.search).get("demo");
 if (demo === "drive") {
   startDriveDemo();
@@ -1031,6 +1088,8 @@ if (demo === "drive") {
   startCountdownDemo();
 } else if (demo === "halftime") {
   startHalftimeDemo();
+} else if (demo === "celebrations") {
+  startCelebrationDemo();
 } else {
   activeTeamKey = await startTeamPicker({ temporary: Boolean(watchedGame) });
   const browse = document.querySelector("#browse-games");

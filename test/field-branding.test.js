@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { endzoneTextLayout, fieldBranding } from "../public/field-branding.js";
 
-test("green teams keep their primary colors with white end-zone text", () => {
+test("dark green teams keep their primary colors with white end-zone text", () => {
   for (const color of ["#154733", "#18453B", "#203731", "#004C54", "#008000"]) {
     assert.deepEqual(fieldBranding({ color, alternateColor: "#FEE123" }), { color, ink: "#FFFFFF" });
     assert.deepEqual(fieldBranding({ color, alternateColor: "#000000" }), { color, ink: "#FFFFFF" });
@@ -10,11 +10,24 @@ test("green teams keep their primary colors with white end-zone text", () => {
 });
 
 test("without a matchup comparison, teams keep their primary colors regardless of alternates", () => {
-  for (const color of ["#A41F35", "#500000", "#002244", "#000000", "#808080", "#FFFFFF", "#F1B82D"]) {
+  for (const color of ["#A41F35", "#500000", "#002244", "#000000"]) {
     assert.equal(fieldBranding({ color, alternateColor: "#FFFFFF" }).color, color);
     assert.equal(fieldBranding({ color }).ink, "#FFFFFF");
   }
+  for (const color of ["#808080", "#FFFFFF", "#F1B82D"]) {
+    assert.deepEqual(fieldBranding({ color, alternateColor: "#000000" }), { color, ink: "#000000" });
+  }
   assert.equal(fieldBranding({ color: "#154733" }).color, "#154733");
+});
+
+test("light home and away end zones use dark lettering, including a white alternate", () => {
+  assert.deepEqual(fieldBranding({ color: "#FFFFFF" }), { color: "#FFFFFF", ink: "#000000" });
+  const away = { color: "#500000", alternateColor: "#FFFFFF" };
+  const home = { color: "#500000" };
+  assert.deepEqual(fieldBranding(away, home), { color: "#FFFFFF", ink: "#000000" });
+  assert.deepEqual(fieldBranding(home), { color: "#500000", ink: "#FFFFFF" });
+  assert.deepEqual(fieldBranding({ color: "#A41F35", alternateColor: "#FEE123" }, home),
+    { color: "#A41F35", ink: "#FFFFFF" }, "a distinct primary does not switch just to use an alternate");
 });
 
 test("Packers green end zones use white lettering", () => {
@@ -26,7 +39,7 @@ test("Packers green end zones use white lettering", () => {
 test("Auburn at Ole Miss uses Auburn orange only for the away end zone", () => {
   const away = Object.freeze({ color: "#0C2340", alternateColor: "#F26522" });
   const home = Object.freeze({ color: "#14213D", alternateColor: "#CE1126" });
-  assert.deepEqual(fieldBranding(away, home), { color: "#F26522", ink: "#FFFFFF" });
+  assert.deepEqual(fieldBranding(away, home), { color: "#F26522", ink: "#000000" });
   assert.deepEqual(fieldBranding(home), { color: "#14213D", ink: "#FFFFFF" });
   assert.equal(fieldBranding(away).color, "#0C2340", "team branding remains unchanged");
 });

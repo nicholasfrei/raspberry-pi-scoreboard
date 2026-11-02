@@ -17,23 +17,28 @@ export function teamBrand(team, league = "college-football") {
   // ESPN IDs are league-local: NFL 8 is Detroit, not Arkansas.
   const override = league === "college-football" ? BRANDS[String(team.id)] : null;
   const location = team.location ?? team.shortDisplayName ?? team.abbreviation ?? "Team";
-  // Prefer the provider's dark-background artwork for the scoreboard/field.
+  // Use one provider-backed order everywhere: color, dark, then remaining art.
   // Only use URLs returned by the provider; never guess filenames from a name.
   const images = team.logos ?? [];
+  const validLogo = (url) => typeof url === "string" && (url.startsWith("/assets/") || url.startsWith("https://"));
+  const defaultLogo = images.find((image) => image.rel?.includes("default") && validLogo(image.href))?.href ?? null;
+  const darkLogo = images.find((image) => image.rel?.includes("dark") && validLogo(image.href))?.href ?? null;
   const logos = [...new Set([
+    defaultLogo,
+    darkLogo,
     override?.logo,
-    images.find((image) => image.rel?.includes("dark"))?.href,
     ...images.map((image) => image.href),
     team.logo,
-  ].filter((url) => typeof url === "string" && (url.startsWith("/assets/") || url.startsWith("https://"))))];
+  ].filter(validLogo))];
   const brand = {
     location,
     mascot: team.name ?? team.displayName?.replace(`${location} `, "") ?? "Football",
     color: hex(team.color, "#222222"),
     alternateColor: hex(team.alternateColor, "#FFFFFF"),
+    ...override,
     logo: logos[0] ?? null,
     logos,
-    ...override,
+    defaultLogo,
   };
   return brand;
 }

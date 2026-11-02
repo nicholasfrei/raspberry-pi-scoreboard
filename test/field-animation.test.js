@@ -152,7 +152,9 @@ test("football and blue line wait together without blinking; the yellow line and
     return elements[selector];
   }, createElement: node };
   const functions = source.slice(source.indexOf("function updateBallMarkers("), source.indexOf("function renderDrives("));
-  const { lines, football } = runInNewContext(`${functions}; ({ lines: updateBallMarkers, football: updateFootballMarker })`, { document });
+  const logoCandidates = source.slice(source.indexOf("function logoCandidates(team) {"), source.indexOf("function setTeamLogo("));
+  const { lines, football } = runInNewContext(`${logoCandidates}\n${functions}; ({ lines: updateBallMarkers, football: updateFootballMarker })`,
+    { document, logoNeedsOutline: async () => false });
   const confirmed = { homeAway: "away", selectedTeam: { abbreviation: "AWY" }, opponent: { abbreviation: "HME" },
     ball: { percent: 82, direction: "right", firstDownPercent: 90, downDistance: "2nd & 8 at HME 18", possession: "AWY", label: "HME 18" } };
   lines(confirmed);

@@ -23,11 +23,15 @@
             <a href="/games?league=college-football" data-league="college-football">NCAAF · Top 25</a>
             <a href="/games?league=nfl" data-league="nfl">NFL</a>
           </nav>
-          <label class="games-week-control" for="games-week-select">Week
-            <select id="games-week-select" aria-label="Select scores week">
-              <option value="current">Current week</option>
-            </select>
-          </label>
+          <div class="games-week-control">
+            <span id="games-week-label">Week</span>
+            <div class="games-week-selector">
+              <button id="games-week-toggle" class="favorite-team favorite-toggle games-week-toggle" type="button" aria-labelledby="games-week-label games-week-value" aria-controls="games-week-menu" aria-expanded="false"><span id="games-week-value">Current week</span></button>
+              <div id="games-week-menu" class="team-menu games-week-menu" hidden>
+                <div id="games-week-options" class="games-week-options" role="group" aria-label="Scores weeks"></div>
+              </div>
+            </div>
+          </div>
           <span id="games-week"></span>
         </div>
       </header>

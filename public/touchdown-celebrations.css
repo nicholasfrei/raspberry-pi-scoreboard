@@ -1,0 +1,158 @@
+/* Reserve an actual right-hand column: illustrations never sit over the score. */
+.touchdown-celebration[hidden] { display: none; }
+.highlight[data-celebration] {
+  grid-template-columns: 140px minmax(0, 1fr) 480px;
+  column-gap: 22px;
+}
+.touchdown-celebration {
+  grid-column: 3;
+  grid-row: 1 / 4;
+  align-self: center;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+}
+.touchdown-celebration svg { display: block; width: 100%; height: 210px; overflow: hidden; }
+.touchdown-celebration figcaption {
+  color: #fff3d9;
+  font-size: var(--type-period);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: .035em;
+}
+.highlight[data-celebration] .highlight-art { display: none; }
+.highlight[data-celebration] .highlight-headline { align-self: center; }
+.highlight[data-celebration="dallas"] .touchdown-celebration svg { height: 184px; }
+.highlight[data-celebration="dallas"] figcaption { max-width: 15em; margin: 0 auto; font-size: var(--type-section-heading); }
+
+/* A single short performance, then a legible still for the remaining takeover. */
+.bevo-head { transform-box: fill-box; transform-origin: 50% 80%; }
+.bevo-leg, .hog-leg { transform-box: fill-box; transform-origin: 50% 0; }
+.bevo-tail, .hog-tail { transform-box: fill-box; transform-origin: 100% 0; }
+.highlight.is-animating .bevo-arrival { animation: mascot-arrive 1.4s ease-out both; }
+.highlight.is-animating .bevo-gait { animation: bevo-bob .35s 4 ease-in-out; }
+.highlight.is-animating .bevo-head { animation: bevo-nod 1.1s 1.2s ease-in-out both; }
+.highlight.is-animating .bevo-leg { animation: bevo-stride .35s 4 ease-in-out; }
+.highlight.is-animating .bevo-leg.is-far { animation-name: bevo-stride-far; }
+.highlight.is-animating .bevo-tail { animation: tail-swish .7s 2 ease-in-out; }
+.highlight.is-animating .cannon-recoil { animation: cannon-recoil 1s .35s ease-out both; }
+.cannon-smoke, .cannon-flash { opacity: 0; }
+.highlight.is-animating .cannon-smoke { animation: cannon-smoke 1.7s .5s ease-out both; }
+.highlight.is-animating .cannon-flash { animation: cannon-flash .5s .45s ease-out both; }
+.highlight.is-animating .hog-charge { animation: hog-charge 1.5s cubic-bezier(.25, .65, .35, 1) both; }
+.highlight.is-animating .hog-gait { animation: hog-bob .3s 4 ease-in-out; }
+.highlight.is-animating .hog-leg { animation: hog-stride .3s 4 ease-in-out; }
+.highlight.is-animating .hog-leg.is-far { animation-name: hog-stride-far; }
+.highlight.is-animating .hog-tail { animation: tail-swish .3s 4 ease-in-out; }
+.highlight.is-animating .hog-dust { animation: hog-dust 1.5s ease-out both; }
+/* SVG player coordinates use the feet as the origin; the default is the landed pose. */
+.zeke-jump { transform: translate(430px, 290px); }
+.zeke-leg, .zeke-calf { transform-box: view-box; transform-origin: 0 0; }
+.zeke-arm { transform-box: fill-box; transform-origin: 50% 100%; }
+.highlight.is-animating .zeke-jump { animation: kettle-jump 2.8s linear both; }
+.highlight.is-animating .zeke-leg--left { animation: zeke-left-leg 2.8s linear both; }
+.highlight.is-animating .zeke-leg--right { animation: zeke-right-leg 2.8s linear both; }
+.highlight.is-animating .zeke-calf--left { animation: zeke-left-calf 2.8s linear both; }
+.highlight.is-animating .zeke-calf--right { animation: zeke-right-calf 2.8s linear both; }
+.highlight.is-animating .zeke-arm--left { animation: zeke-left-arm 2.8s linear both; }
+.highlight.is-animating .zeke-arm--right { animation: zeke-right-arm 2.8s linear both; }
+.kettle-spark { opacity: 0; }
+.highlight.is-animating .kettle-spark { animation: kettle-spark .5s 2.25s ease-out both; }
+
+@keyframes mascot-arrive {
+  from { transform: translateX(130px); opacity: 0; }
+  25% { opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes bevo-nod {
+  0%, 100% { transform: none; }
+  30% { transform: translateY(3px) scaleY(.97); }
+  65% { transform: translateY(-5px); }
+}
+@keyframes bevo-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
+@keyframes bevo-stride { 0%, 100% { transform: none; } 25% { transform: rotate(12deg); } 75% { transform: rotate(-12deg); } }
+@keyframes bevo-stride-far { 0%, 100% { transform: none; } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+@keyframes tail-swish { 0%, 100% { transform: none; } 50% { transform: rotate(12deg); } }
+@keyframes cannon-recoil { 0%, 100% { transform: none; } 20% { transform: translate(-22px, 5px) rotate(-2deg); } }
+@keyframes cannon-flash { 0%, 100% { opacity: 0; } 5%, 35% { opacity: 1; } }
+@keyframes cannon-smoke {
+  from { opacity: 0; transform: translate(-20px, 20px) scale(.8); }
+  15% { opacity: .8; }
+  to { opacity: 0; transform: translate(35px, -20px) scale(1.05); }
+}
+@keyframes hog-charge {
+  from { transform: translateX(-95px); opacity: 0; }
+  20% { opacity: 1; }
+  78% { transform: translateX(9px); }
+  to { transform: none; opacity: 1; }
+}
+@keyframes hog-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-6px); } }
+@keyframes hog-stride { 0%, 100% { transform: none; } 25% { transform: rotate(-22deg); } 75% { transform: rotate(18deg); } }
+@keyframes hog-stride-far { 0%, 100% { transform: none; } 25% { transform: rotate(18deg); } 75% { transform: rotate(-22deg); } }
+@keyframes hog-dust {
+  0% { opacity: 0; transform: translateX(20px) scale(.8); }
+  30%, 60% { opacity: .65; }
+  100% { opacity: 0; transform: translate(-18px, -5px) scale(1.15); }
+}
+@keyframes kettle-jump {
+  0% { transform: translate(85px, 292px); }
+  10% { transform: translate(130px, 290px); }
+  20% { transform: translate(175px, 292px); }
+  28% { transform: translate(210px, 292px) scaleY(.9); }
+  40% { transform: translate(285px, 201px); }
+  50% { transform: translate(365px, 190px); }
+  60% { transform: translate(430px, 190px); }
+  72% { transform: translate(430px, 214px); }
+  82% { transform: translate(430px, 298px); }
+  90% { transform: translate(430px, 284px); }
+  100% { transform: translate(430px, 290px); }
+}
+@keyframes zeke-left-leg {
+  0%, 20%, 73%, 100% { transform: none; }
+  7% { transform: rotate(-25deg); }
+  14% { transform: rotate(25deg); }
+  28% { transform: rotate(-15deg); }
+  40%, 58% { transform: rotate(25deg); }
+  66% { transform: rotate(15deg); }
+}
+@keyframes zeke-right-leg {
+  0%, 20%, 73%, 100% { transform: none; }
+  7% { transform: rotate(25deg); }
+  14% { transform: rotate(-25deg); }
+  28% { transform: rotate(15deg); }
+  40%, 58% { transform: rotate(-25deg); }
+  66% { transform: rotate(-15deg); }
+}
+@keyframes zeke-left-calf {
+  0%, 20%, 73%, 100% { transform: none; }
+  7% { transform: rotate(-25deg); }
+  14% { transform: rotate(-10deg); }
+  28% { transform: rotate(-35deg); }
+  40%, 58% { transform: rotate(-125deg); }
+  66% { transform: rotate(-75deg); }
+}
+@keyframes zeke-right-calf {
+  0%, 20%, 73%, 100% { transform: none; }
+  7% { transform: rotate(10deg); }
+  14% { transform: rotate(25deg); }
+  28% { transform: rotate(35deg); }
+  40%, 58% { transform: rotate(125deg); }
+  66% { transform: rotate(75deg); }
+}
+@keyframes zeke-left-arm {
+  0%, 20% { transform: rotate(-36deg); }
+  10% { transform: rotate(-14deg); }
+  40%, 100% { transform: none; }
+}
+@keyframes zeke-right-arm {
+  0%, 20% { transform: rotate(14deg); }
+  10% { transform: rotate(36deg); }
+  40%, 100% { transform: none; }
+}
+@keyframes kettle-spark { 0%, 100% { opacity: 0; } 25%, 65% { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .highlight.is-animating .touchdown-celebration *,
+  .highlight.is-animating .touchdown-celebration { animation: none !important; }
+}

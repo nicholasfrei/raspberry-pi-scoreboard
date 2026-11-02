@@ -30,6 +30,9 @@ test("light primary colors get contrasting dark text", () => {
   assert.deepEqual(possessionBranding({ ...game, opponent: { id: "phi", color: "#FFCC00" } }), {
     color: "#FFCC00", ink: "#000000",
   });
+  const whiteAlternate = { ...game, homeAway: "home", selectedTeam: { id: "dal", color: "#500000" },
+    opponent: { id: "phi", color: "#500000", alternateColor: "#FFFFFF" } };
+  assert.deepEqual(possessionBranding(whiteAlternate), { color: "#FFFFFF", ink: "#000000" });
 });
 
 test("unknown possession, inactive games, and unavailable colors reset to neutral", () => {

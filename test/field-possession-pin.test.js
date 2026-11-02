@@ -2,19 +2,22 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
+import { teamBrand } from "../src/branding.js";
 import { enrichGame } from "../src/gamecast.js";
 import { createBallPlacement } from "../public/field-animation.js";
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+const logoCandidatesSource = source.slice(source.indexOf("function logoCandidates(team) {"),
+  source.indexOf("\nfunction setTeamLogo", source.indexOf("function logoCandidates(team) {")));
 
-function fieldView() {
+function fieldView(logoNeedsOutline = async () => false) {
   const nodes = new Map();
   const node = (selector) => {
     if (!nodes.has(selector)) {
       const attributes = new Map();
       nodes.set(selector, {
-        style: { transform: "" }, textContent: "",
+        style: { transform: "", setProperty(key, value) { this[key] = value; } }, textContent: "",
         classList: { toggle() {} },
         setAttribute(key, value) { attributes.set(key, value); },
         getAttribute(key) { return attributes.get(key); },
@@ -28,9 +31,9 @@ function fieldView() {
   const end = source.indexOf("\nfunction renderDrives(game)", start);
   const functions = source.slice(start, end);
   const { updateBallMarkers, updateFootballMarker } = runInNewContext(
-    `${functions}; ({ updateBallMarkers, updateFootballMarker })`,
+    `${logoCandidatesSource}\n${functions}; ({ updateBallMarkers, updateFootballMarker })`,
     { document: { querySelector: node, createElement: () => ({ classList: { toggle() {} }, textContent: "" }) },
-      ballPositionFallback: () => "Awaiting ball position" },
+      ballPositionFallback: () => "Awaiting ball position", logoNeedsOutline },
   );
   return { node, updateBallMarkers, updateFootballMarker };
 }
@@ -83,6 +86,130 @@ test("the entire team logo fits inside the pin without a circular crop", () => {
         "enlarged square logo corners remain inside the pin border");
     }
   }
+});
+
+test("only predominantly white pin logos receive a dark silhouette", async () => {
+  assert.match(html, /<filter id="pin-logo-outline"[^>]*>[\s\S]*?<feMorphology in="SourceAlpha" operator="dilate" radius="2"[^>]*\/>[\s\S]*?<feFlood flood-color="#16212a"\s*\/>[\s\S]*?<feMergeNode in="SourceGraphic"\s*\/>[\s\S]*?<\/filter>/);
+  assert.doesNotMatch(html.match(/<image id="possession-pin-logo"[^>]*\/>/)?.[0], /filter=/);
+  const view = fieldView(async (url) => url === "white-only.png");
+  view.updateBallMarkers({ ...game, selectedTeam: { ...game.selectedTeam, logo: "white-only.png", logos: [] } });
+  assert.equal(view.node("#possession-pin-logo").getAttribute("href"), "white-only.png");
+  await Promise.resolve();
+  assert.equal(view.node("#possession-pin-logo").getAttribute("filter"), "url(#pin-logo-outline)");
+  view.updateBallMarkers(game);
+  await Promise.resolve();
+  assert.equal(view.node("#possession-pin-logo").getAttribute("filter"), undefined,
+    "colored team art does not inherit the previous white logo's outline");
+});
+
+test("a delayed white-logo check never outlines the next team's colored logo", async () => {
+  let finishWhite;
+  const view = fieldView((url) => url === "white-only.png"
+    ? new Promise((resolve) => { finishWhite = resolve; }) : Promise.resolve(false));
+  view.updateBallMarkers({ ...game, selectedTeam: { ...game.selectedTeam, logo: "white-only.png" } });
+  view.updateBallMarkers(game);
+  finishWhite(true);
+  await Promise.resolve();
+  assert.equal(view.node("#possession-pin-logo").getAttribute("filter"), undefined);
+});
+
+test("midfield uses the color logo first and falls back without changing its size", () => {
+  const view = fieldView();
+  const start = source.indexOf("function updateField(game) {");
+  const end = source.indexOf("\nfunction updateBallMarkers(game)", start);
+  const updateField = runInNewContext(`${logoCandidatesSource}\n${source.slice(start, end)}; updateField`, {
+    document: { querySelector: view.node },
+    fieldBranding: () => ({ color: "#123456", ink: "#FFFFFF" }),
+    fitEndzoneLabels() {}, updateBallMarkers() {},
+  });
+  const base = { ...game, selectedTeam: { ...game.selectedTeam, mascot: "Cowboys" },
+    opponent: { ...game.opponent, mascot: "Eagles" } };
+  const withColor = { ...base, selectedTeam: { ...base.selectedTeam, defaultLogo: "home-color.png" } };
+  updateField(withColor);
+  const logo = view.node("#field-logo");
+  assert.equal(logo.getAttribute("href"), "home-color.png");
+  logo.onerror();
+  assert.equal(logo.getAttribute("href"), "home.png");
+  updateField(base);
+  assert.equal(logo.getAttribute("href"), "home.png");
+  assert.match(html, /<image id="field-logo" x="405" y="155" width="190" height="130" preserveAspectRatio="xMidYMid meet"\s*\/>/);
+});
+
+test("scoreboard header uses the same color-first logo order and falls back to dark", () => {
+  const start = source.indexOf("function setTeamLogo(container, team) {");
+  const end = source.indexOf("\nfunction updateBrand(", start);
+  const image = { addEventListener(event, handler) { this[event] = handler; } };
+  const setTeamLogo = runInNewContext(`${logoCandidatesSource}\n${source.slice(start, end)}; setTeamLogo`, {
+    document: { createElement: () => image },
+  });
+  const container = { replaceChildren() { this.children = []; }, append(child) { this.children.push(child); } };
+  const color = "https://example.test/team-color.png";
+  const dark = "https://example.test/team-dark.png";
+  const team = { ...teamBrand({ id: "84", logos: [
+    { href: color, rel: ["default"] }, { href: dark, rel: ["dark"] },
+  ] }), name: "Indiana Hoosiers", abbreviation: "IND" };
+  setTeamLogo(container, team);
+  assert.equal(image.src, color);
+  assert.deepEqual(container.children, [image]);
+  image.error();
+  assert.equal(image.src, dark);
+  image.error();
+  assert.equal(container.textContent, "IND");
+  setTeamLogo(container, { name: team.name, abbreviation: "IND", logo: null });
+  assert.equal(container.textContent, "IND");
+});
+
+test("the pin prefers the provider's default color logo and falls back to existing artwork on error", () => {
+  const defaultLogo = "https://example.test/indiana-color.png";
+  const darkLogo = "https://example.test/indiana-white.png";
+  const brand = teamBrand({ id: "84", logos: [
+    { href: defaultLogo, rel: ["full", "default"] },
+    { href: darkLogo, rel: ["full", "dark"] },
+  ] });
+  assert.equal(brand.logo, defaultLogo, "the scoreboard, midfield and pin share color-first branding");
+  assert.deepEqual(brand.logos, [defaultLogo, darkLogo]);
+  assert.equal(brand.defaultLogo, defaultLogo);
+  const view = fieldView();
+  view.updateBallMarkers({ ...game, selectedTeam: { ...game.selectedTeam, ...brand, abbreviation: "IND" } });
+  const logo = view.node("#possession-pin-logo");
+  assert.equal(logo.getAttribute("href"), defaultLogo);
+  logo.onerror();
+  assert.equal(logo.getAttribute("href"), darkLogo);
+  logo.onerror();
+  assert.equal(logo.getAttribute("href"), undefined);
+  assert.equal(view.node("#possession-pin-fallback").textContent, "IND");
+});
+
+test("a missing default logo uses dark artwork before local overrides and NFL IDs stay isolated", () => {
+  const darkLogo = "https://example.test/white.png";
+  const arkansas = teamBrand({ id: "8", logos: [{ href: darkLogo, rel: ["dark"] }] });
+  assert.equal(arkansas.defaultLogo, null);
+  const view = fieldView();
+  view.updateBallMarkers({ ...game, selectedTeam: { ...game.selectedTeam, ...arkansas } });
+  const logo = view.node("#possession-pin-logo");
+  assert.equal(logo.getAttribute("href"), darkLogo);
+  logo.onerror();
+  assert.equal(logo.getAttribute("href"), "/assets/arkansas.png");
+
+  const arkansasColor = "https://example.test/arkansas-color.png";
+  const withDefault = teamBrand({ id: "8", logos: [
+    { href: arkansasColor, rel: ["default"] }, { href: darkLogo, rel: ["dark"] },
+  ] });
+  view.updateBallMarkers({ ...game, selectedTeam: { ...game.selectedTeam, ...withDefault } });
+  assert.equal(logo.getAttribute("href"), arkansasColor, "provider color art precedes dark and local artwork");
+  logo.onerror();
+  assert.equal(logo.getAttribute("href"), darkLogo);
+  logo.onerror();
+  assert.equal(logo.getAttribute("href"), "/assets/arkansas.png");
+
+  const nflDefault = "https://example.test/detroit-color.png";
+  const nfl = teamBrand({ id: "8", logos: [
+    { href: nflDefault, rel: ["default"] }, { href: darkLogo, rel: ["dark"] },
+  ] }, "nfl");
+  assert.equal(nfl.logo, nflDefault, "NFL ID 8 is Detroit, not Arkansas");
+  assert.equal(nfl.defaultLogo, nflDefault);
+  view.updateBallMarkers({ ...game, selectedTeam: { ...game.selectedTeam, ...nfl } });
+  assert.equal(logo.getAttribute("href"), nflDefault);
 });
 
 test("pin follows the possessing team and falls back to its abbreviation", () => {

@@ -39,6 +39,22 @@ The [Cowboys–Eagles game animation](images/cowboys-drive-demo.gif) uses the bu
 logos and provider colors for the recorded replay. NFL logos are not replaced with
 college overrides.
 
+### Touchdown illustrations
+
+`public/touchdown-celebrations.js` contains original SVG illustrations inspired
+by Bevo (Texas), the Aggie cannon (Texas A&M), a charging hog (Arkansas), and
+Zeke #21's red-kettle celebration (Dallas). These are schematic drawings made
+for this project, not downloaded mascot images, official logos, player photos,
+or game footage. Team logos remain separate and unmodified. The kettle's
+generic shield detail is not an official Salvation Army logo. Team, mascot,
+player, and organization references imply no affiliation or endorsement and
+do not grant rights to the referenced identities or trademarks.
+
+The drawings and their brief, non-looping CSS animations are bundled locally
+in `public/touchdown-celebrations.js` and `public/touchdown-celebrations.css`.
+See [the celebration preview](display-behavior.md#team-specific-touchdown-celebrations)
+for offline viewing and reduced-motion behavior.
+
 ## Color overrides for Arkansas and its 2026 road hosts
 
 | Team | Primary field color | Supporting color | First-party source |
@@ -61,9 +77,12 @@ NFL metadata for one minute to refresh division standings. Failures
 retain available event data or cached metadata and retry after one minute.
 
 Other opponents' logos and colors come from that metadata rather than a separate
-school-by-school verification. Dark-background logos are preferred; alternate
-provider-returned artwork is tried if an image fails. Missing colors fall back
-to neutral charcoal/white; if all logos fail, the abbreviation is displayed.
+school-by-school verification. The scoreboard, midfield and teardrop all try ESPN's
+`default` color logo first, then the provider's `dark` logo, then local overrides and
+remaining artwork if an image is unavailable or fails to load.
+Only predominantly white teardrop artwork receives a dark silhouette; colored logos
+keep their original edges; scoreboard and midfield logos are never outlined. Missing
+colors fall back to neutral charcoal/white; if all logos fail, the abbreviation is displayed.
 Provider completeness still determines which artwork is available.
 The overrides above refine verified colors/artwork; they are not required to add
 new opponents. Add school-verified corrections here and in `src/branding.js` when
@@ -73,12 +92,12 @@ needed, without adding opponent-specific fetching logic.
 
 The left end zone uses the away team's primary color and mascot; the right uses the
 designated home team's primary color and mascot. Green primary colors stay green.
-White Graduate lettering fits inside a centered 320 × 50 area within
+Contrasting Graduate lettering fits inside a centered 320 × 50 area within
 each 416 × 92 end zone, with clear margins. Both names share one uniform scale
 that preserves the font's natural proportions. Short names keep their natural
 length rather than stretching; long names shrink both labels to keep them consistent.
-Bright colors keep white text; a dark outline separates it
-from light paint.
+Light end zones use dark text; darker ones use white. An outline separates the
+lettering from the paint.
 Glyph bounds are fitted after the local font loads so long team names stay inside
 the end zones. The same team's logo occupies midfield.
 For neutral-site games the home team is the designated home team. The

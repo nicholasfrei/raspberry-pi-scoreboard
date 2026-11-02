@@ -13,10 +13,12 @@ test("scores navigation has no decorative arrows and uses a compact, single-titl
   assert.doesNotMatch(page + script, /↗|←|game-card-arrow|AROUND THE LEAGUE/);
   assert.equal((page.match(/id="games-title"/g) ?? []).length, 1);
   assert.match(page, /<h1 id="games-title">/);
-  assert.match(page, /<select id="games-week-select" aria-label="Select scores week">/);
+  assert.match(page, /id="games-week-toggle"[^>]*aria-controls="games-week-menu" aria-expanded="false"/);
+  assert.match(page, /id="games-week-options"[^>]*role="group" aria-label="Scores weeks"/);
   assert.match(styles, /\.games-heading\s*\{[^}]*gap: 12px;/);
-  assert.match(styles, /\.games-week-control select\s*\{/);
-  assert.match(styles, /\.games-week-control::after\s*\{[^}]*border-right: 2px solid currentColor;[^}]*border-bottom: 2px solid currentColor;/);
+  assert.match(styles, /\.team-menu\.games-week-menu\s*\{/);
+  assert.match(styles, /\.games-week-options button\[aria-pressed="true"\]\s*\{/);
+  assert.doesNotMatch(script, /timeZoneName/);
   assert.match(page, /<footer class="games-footer">[\s\S]*id="games-status" role="status"/);
   assert.doesNotMatch(page.match(/<header class="games-heading">[\s\S]*?<\/header>/)?.[0], /Updated|games-status/);
 });

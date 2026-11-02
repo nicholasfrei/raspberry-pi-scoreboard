@@ -4,11 +4,17 @@ const maxWeek = league === "nfl" ? 18 : 16;
 const requestedWeek = query.get("week");
 let selectedWeek = requestedWeek && /^\d+$/.test(requestedWeek) && Number(requestedWeek) >= 1 && Number(requestedWeek) <= maxWeek
   ? Number(requestedWeek) : null;
+let currentWeek = null;
+let renderedCurrentWeek, renderedSelectedWeek;
 const list = document.querySelector("#games-list");
 const status = document.querySelector("#games-status");
 const feedDot = document.querySelector("#games-feed-dot");
 const refresh = document.querySelector("#games-refresh");
-const weekSelect = document.querySelector("#games-week-select");
+const weekControl = document.querySelector(".games-week-control");
+const weekToggle = document.querySelector("#games-week-toggle");
+const weekValue = document.querySelector("#games-week-value");
+const weekMenu = document.querySelector("#games-week-menu");
+const weekOptions = document.querySelector("#games-week-options");
 for (const link of document.querySelectorAll("[data-league]")) {
   if (link.dataset.league === league) link.setAttribute("aria-current", "page");
 }
@@ -21,15 +27,55 @@ function element(tag, className, text) {
 }
 
 function renderWeekOptions() {
-  const options = [element("option", "", "Current week")];
-  options[0].value = "current";
+  if (renderedCurrentWeek === currentWeek && renderedSelectedWeek === selectedWeek) return;
+  const options = [];
+  if (currentWeek === null || currentWeek > maxWeek) {
+    const current = element("button", "", currentWeek === null ? "Current week" : `Week ${currentWeek} (current)`);
+    current.value = "current";
+    options.push(current);
+  }
   for (let week = 1; week <= maxWeek; week++) {
-    const option = element("option", "", `Week ${week}`);
-    option.value = String(week);
+    const isCurrent = week === currentWeek;
+    const option = element("button", "", `Week ${week}${isCurrent ? " (current)" : ""}`);
+    option.value = isCurrent ? "current" : String(week);
     options.push(option);
   }
-  weekSelect.replaceChildren(...options);
-  weekSelect.value = selectedWeek === null ? "current" : String(selectedWeek);
+  for (const option of options) {
+    option.type = "button";
+    option.setAttribute("aria-pressed", String(option.value === (selectedWeek === null ? "current" : String(selectedWeek))));
+    option.addEventListener("click", () => chooseWeek(option.value));
+  }
+  weekOptions.replaceChildren(...options);
+  weekValue.textContent = options.find((option) => option.value === (selectedWeek === null ? "current" : String(selectedWeek)))?.textContent ?? `Week ${selectedWeek}`;
+  renderedCurrentWeek = currentWeek;
+  renderedSelectedWeek = selectedWeek;
+  if (!weekMenu.hidden) focusSelectedWeek();
+}
+
+function focusSelectedWeek() {
+  const selected = weekOptions.querySelector('[aria-pressed="true"]');
+  selected?.focus();
+  selected?.scrollIntoView({ block: "nearest" });
+}
+
+function setWeekMenuOpen(open) {
+  weekMenu.hidden = !open;
+  weekToggle.setAttribute("aria-expanded", String(open));
+  if (open) focusSelectedWeek();
+}
+
+function chooseWeek(value) {
+  setWeekMenuOpen(false);
+  weekToggle.focus();
+  const nextWeek = value === "current" ? null : Number(value);
+  if (nextWeek === selectedWeek) return;
+  selectedWeek = nextWeek;
+  renderWeekOptions();
+  updateUrl();
+  list.replaceChildren();
+  feedDot.classList.remove("is-stale", "is-error");
+  status.textContent = "Loading scores…";
+  load({ replace: true });
 }
 
 function updateUrl() {
@@ -45,7 +91,7 @@ function render(payload) {
   const fragment = document.createDocumentFragment();
   const zone = payload.timeZone ?? "America/Chicago";
   const dateFormat = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "long", month: "short", day: "numeric" });
-  const timeFormat = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+  const timeFormat = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" });
   let dateLabel;
   let grid;
   for (const game of payload.games) {
@@ -84,6 +130,7 @@ function render(payload) {
     grid.append(card);
   }
   list.replaceChildren(fragment);
+  if (selectedWeek === null) currentWeek = Number.isInteger(payload.week) && payload.week > 0 ? payload.week : null;
   renderWeekOptions();
   document.querySelector("#games-week").textContent = payload.season ? `Season ${payload.season}` : "";
   status.textContent = payload.stale ? "Feed delayed · Showing last known scores. Retrying automatically."
@@ -123,13 +170,35 @@ async function load({ replace = false } = {}) {
   }
 }
 refresh.addEventListener("click", () => load());
-weekSelect.addEventListener("change", () => {
-  selectedWeek = weekSelect.value === "current" ? null : Number(weekSelect.value);
-  updateUrl();
-  list.replaceChildren();
-  feedDot.classList.remove("is-stale", "is-error");
-  status.textContent = "Loading scores…";
-  load({ replace: true });
+weekToggle.addEventListener("click", () => setWeekMenuOpen(weekMenu.hidden));
+weekToggle.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    setWeekMenuOpen(true);
+  }
+});
+weekOptions.addEventListener("keydown", (event) => {
+  if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  const options = [...weekOptions.children];
+  const index = options.indexOf(event.target);
+  const next = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1
+    : (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
+  options[next].focus();
+  options[next].scrollIntoView({ block: "nearest" });
+});
+document.addEventListener("click", (event) => {
+  if (!weekControl.contains(event.target)) setWeekMenuOpen(false);
+});
+document.addEventListener("focusin", (event) => {
+  if (!weekControl.contains(event.target)) setWeekMenuOpen(false);
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !weekMenu.hidden) {
+    setWeekMenuOpen(false);
+    weekToggle.focus();
+    event.preventDefault();
+  }
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 window.setInterval(() => { if (!document.hidden) load(); }, 20_000);

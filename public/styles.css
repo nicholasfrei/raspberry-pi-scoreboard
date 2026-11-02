@@ -91,13 +91,16 @@ body {
 .games-leagues { display: flex; flex-wrap: wrap; gap: 12px; }
 .games-leagues a[aria-current="page"] { background: var(--panel); border-color: #539bf5; color: #cdd9e5; }
 .games-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.games-week-control { display: inline-flex; position: relative; align-items: center; gap: 8px; color: #adbac7; font-size: var(--type-detail); }
-.games-week-control select { min-width: 220px; min-height: 44px; padding: 4px 36px 4px 12px; appearance: none; border: 1px solid var(--panel-border); border-radius: 6px; color: #adbac7; background: var(--display-background); font: inherit; font-size: var(--type-detail); font-weight: 700; line-height: 1.2; cursor: pointer; }
-.games-week-control::after { content: ""; position: absolute; top: 50%; right: 14px; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
-.games-week-control:hover { color: #fff; }
-.games-week-control:hover select { color: #fff; background: #373e47; }
-.games-week-control select option { color: var(--paper); background: var(--ink); }
-.games-week-control select:focus-visible { outline: 3px solid #70c9ff; outline-offset: -3px; }
+.games-week-control { display: inline-flex; align-items: center; gap: 8px; color: #adbac7; font-size: var(--type-detail); }
+.games-week-selector { position: relative; }
+.games-week-toggle { min-width: 220px; justify-content: space-between; }
+.team-menu.games-week-menu { left: 0; right: auto; width: max(260px, 100%); max-height: min(520px, 60dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #545d68 transparent; touch-action: pan-y; }
+.games-heading:has(.games-week-menu:not([hidden])) { position: relative; z-index: 3; }
+.games-week-options { display: flex; flex-direction: column; gap: 4px; }
+.games-week-options button { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--paper); font: inherit; font-size: var(--type-detail); font-weight: 700; text-align: left; cursor: pointer; }
+.games-week-options button:hover { background: var(--panel); color: #fff; }
+.games-week-options button[aria-pressed="true"] { border-color: #539bf5; background: #373e47; color: #cdd9e5; }
+.games-week-options button:focus-visible { outline: 3px solid #70c9ff; outline-offset: -3px; }
 .games-note, #games-week { color: var(--muted); font-size: var(--type-detail); line-height: 1.4; }
 .games-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #545d68 var(--display-background); }
 .games-footer { display: flex; flex: none; justify-content: flex-end; min-height: 40px; padding-top: 8px; }

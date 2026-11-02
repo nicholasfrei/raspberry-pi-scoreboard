@@ -36,7 +36,7 @@ function gameView() {
   const updateGame = runInNewContext(`${updateGameSource}; updateGame`, {
     document, elements, watchedGame: null, updateCountdown: noop, updatePossession: noop, renderNextDetails: noop,
     renderLeaders: noop, renderTeam: noop, updateField: noop, renderDrives: noop, setStatus: noop,
-    kickoffText: () => "MON, OCT 26 · 7:15 PM CDT", formatDate: () => "MON, OCT 26", halftimeCountdown,
+    kickoffText: () => "MON, OCT 26 · 7:15 PM", formatDate: () => "MON, OCT 26", halftimeCountdown,
   });
   return { updateGame, elements, querySelector };
 }
@@ -60,7 +60,7 @@ test("broadcast clock keeps regulation, halftime, and overtime readable without 
     assert.equal(elements.gameClock.children[0].textContent, expectedPeriod);
     assert.equal(elements.gameClock.children[1]?.textContent ?? null, expectedTime);
     if (expectedTime) assert.equal(elements.gameClock.children[1].className, "clock-time");
-    assert.equal(elements.gameLabel.textContent, "MON, OCT 26 · 7:15 PM CDT");
+    assert.equal(elements.gameLabel.textContent, "MON, OCT 26 · 7:15 PM");
     assert.equal(querySelector("#game-broadcast").textContent, "ESPN / ABC");
   }
   for (const state of ["final", "scheduled"]) {
@@ -68,6 +68,13 @@ test("broadcast clock keeps regulation, halftime, and overtime readable without 
     assert.equal(elements.gameClock.hidden, true);
     assert.equal(elements.gameClock.textContent, "");
   }
+});
+
+test("kickoff times use the configured timezone without displaying a timezone abbreviation", () => {
+  const formatterSource = source.slice(source.indexOf("function formatKickoff("), source.indexOf("function kickoffText("));
+  const formatTime = runInNewContext(`${formatterSource}; formatTime`, { timeZone: "America/Chicago" });
+  assert.equal(formatTime("2026-01-15T01:15:00Z"), "7:15 PM");
+  assert.equal(formatTime("2026-07-15T00:15:00Z"), "7:15 PM");
 });
 
 test("clock turns red only in the final two minutes of Q2 and Q4", () => {

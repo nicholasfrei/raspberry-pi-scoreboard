@@ -47,7 +47,10 @@ for (const opponent of teams) {
     assert.equal(result.spotlight.opponent.location, opponent.location);
     assert.equal(result.spotlight.opponent.mascot, opponent.name);
     assert.equal(result.spotlight.opponent.color, `#${opponent.color}`);
-    assert.equal(result.spotlight.opponent.logo, `https://example.test/${opponent.id}-dark.png`);
+    assert.equal(result.spotlight.opponent.logo, `https://example.test/${opponent.id}.png`);
+    assert.equal(result.spotlight.opponent.defaultLogo, `https://example.test/${opponent.id}.png`);
+    assert.deepEqual(result.spotlight.opponent.logos.slice(0, 2),
+      [`https://example.test/${opponent.id}.png`, `https://example.test/${opponent.id}-dark.png`]);
     assert.equal(result.spotlight.opponent.score, 21);
     assert.equal(result.spotlight.homeAway, "away");
     assert.equal(result.gamecastUnavailable, true);
@@ -61,7 +64,7 @@ test("unlisted future opponents use the same lookup, without an allowlist", asyn
   const { fetchImpl } = provider(opponent);
   const result = await getScoreboard({ fetchImpl });
   assert.equal(result.spotlight.opponent.mascot, "Owls");
-  assert.equal(result.spotlight.opponent.logo, "https://example.test/999999-dark.png");
+  assert.equal(result.spotlight.opponent.logo, "https://example.test/999999.png");
 });
 
 test("failed or mismatched metadata preserves the matchup and schedule logo", async () => {
@@ -70,6 +73,7 @@ test("failed or mismatched metadata preserves the matchup and schedule logo", as
     const result = await getScoreboard({ fetchImpl });
     assert.equal(result.spotlight.opponent.name, "Georgia Bulldogs");
     assert.equal(result.spotlight.opponent.logo, "https://example.test/schedule.png");
+    assert.equal(result.spotlight.opponent.defaultLogo, null);
     assert.equal(result.spotlight.opponent.score, 21);
   }
 });

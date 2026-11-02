@@ -336,6 +336,58 @@ continue updating underneath. Touchdowns show the current game score instead of
 “+6” (for example, `DAL 20-17 PHI`, selected team first). An active live touchdown
 takeover also updates that score on refresh without restarting its timer.
 
+### Team-specific touchdown celebrations
+
+Confirmed touchdowns for these teams add an original animated illustration in
+a reserved **right-hand column**, leaving the headline, logo, and updated score
+unobstructed:
+
+- **Texas Longhorns:** Bevo trots in on four articulated legs and raises a
+  matched pair of mirrored horns; **HOOK ’EM HORNS!**
+- **Texas A&M Aggies:** a cannon recoils with a brief muzzle flash and smoke;
+  **GIG ’EM, AGGIES!**
+- **Arkansas Razorbacks:** a fuller boar silhouette with four articulated legs,
+  a bouncing charge, and trailing dust; **WOO PIG SOOIE!**
+- **Dallas Cowboys:** a stylized Zeke **#21** runs up, tucks his legs above the
+  kettle rim, then drops vertically into the opening. The kettle's front wall
+  hides the landing only after he is centered, rather than hiding a sideways
+  crossing; **HOW ’BOUT THEM COWBOYS!** This is a throwback celebration for every
+  Dallas touchdown, not a claim that Elliott scored the current play.
+
+The illustration is selected from the **scoring team's league and ESPN ID**,
+whether it is the favorite or the opponent. Defensive and special-teams
+touchdowns use the same rule. Other teams and non-touchdown events retain their
+standard takeover; unknown scoring attribution never guesses a mascot.
+Each performance ends in under three seconds and settles into a still image
+for the rest of the existing takeover. Score amendments do not replay it.
+Reduced-motion preferences show the still illustration and chant immediately,
+without a jump, charge, flash, or smoke animation. All four illustrations are
+bundled SVG shapes; no GIF, video, third-party library, or artwork download is
+needed for these effects. They are original schematic illustrations, not
+official mascot assets or game footage.
+
+Open the **offline celebration preview** at
+[`/?demo=celebrations`](http://localhost:4173/?demo=celebrations). Choose a team
+and press **Replay animation** to restart it. Direct links are available for
+[`team=texas`](http://localhost:4173/?demo=celebrations&team=texas),
+[`team=texas-am`](http://localhost:4173/?demo=celebrations&team=texas-am),
+[`team=arkansas`](http://localhost:4173/?demo=celebrations&team=arkansas), and
+[`team=dallas`](http://localhost:4173/?demo=celebrations&team=dallas).
+The preview uses explicitly labeled sample scores and does not poll ESPN or
+modify live game data. The same renderer runs during live games, existing
+`?preview=touchdown` takeovers, and recorded game replays.
+
+For frame-by-frame motion regression checks, start the server and run
+`node scripts/check-celebration-motion.js http://localhost:4173` with a local
+Chrome installation (`CHROME_PATH` overrides the macOS default). This optional
+check samples each of these three performances every 25ms in an actual
+1920 × 1200 browser: horn symmetry, kettle rim/sidewall clearance, caption
+clipping, finite animation durations, and reduced-motion stills. It needs no
+npm packages. Set `MOTION_CAPTURE_DIR` to save 100ms PNG samples for visual
+review; physical display readability still requires the installed panel.
+
+### Event identity and corrections
+
 Takeovers use structured ESPN play types, stable play IDs, and ordered play history:
 
 - First downs require a confirmed new series on the same possession using

@@ -32,7 +32,8 @@ a small screen in a shadow box for an always-on game-day scoreboard.
   position when live data is available.
 - **Celebrate big plays:** brief screen takeovers for touchdowns, interceptions,
   fumbles, made field goals, safeties, first downs, made extra points, punts,
-  and blocked punts.
+  and blocked punts. Texas, Texas A&M, Arkansas, and Dallas touchdowns add
+  team-specific animated illustrations beside the updated score.
 - **Look ahead:** the next matchup and ESPN's pregame win-chance estimates, when available.
 - **Make it yours:** choose an ESPN team page and time zone in one configuration file.
 - **Switch favorites:** tap the current team button to open the favorites menu,
@@ -103,6 +104,11 @@ from each play rather than a saved live game situation.
 In the NFL replay, the Game Leaders panel reconstructs passing, rushing, and
 receiving totals after each play; its final totals are checked against the saved
 box score. These are replay estimates, not archived live-stat snapshots.
+
+**Try the touchdown celebrations:** open the [celebration preview](http://localhost:4173/?demo=celebrations)
+to choose Bevo, the Aggie cannon, a charging Razorback, or a stylized Zeke kettle
+jump. Use **Replay animation** to watch again. This preview uses sample scores
+and bundled illustrations, with no live-feed request.
 
 ### Choose your team
 

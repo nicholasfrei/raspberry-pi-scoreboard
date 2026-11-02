@@ -7,6 +7,7 @@
     <title>Football Scoreboard</title>
     <link rel="preload" href="/assets/fonts/Graduate-Regular.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/touchdown-celebrations.css" />
     <script src="/app.js" type="module"></script>
   </head>
   <body>
@@ -35,6 +36,15 @@
           <progress id="demo-progress" aria-label="Demo progress" value="0" max="1"></progress>
         </section>
 
+        <section id="celebration-controls" class="demo-controls" aria-label="Touchdown celebration previews" hidden>
+          <div><strong>TOUCHDOWN CELEBRATIONS · PREVIEW</strong><p>Sample scores and original illustrations · not a live play</p></div>
+          <div class="demo-buttons">
+            <label>Team <select id="celebration-team" aria-label="Celebration team"></select></label>
+            <button id="celebration-replay" type="button">Replay animation</button>
+            <a href="/">Live scoreboard</a>
+          </div>
+        </section>
+
         <section class="score-panel" aria-live="polite" aria-busy="true">
           <div id="highlight" class="highlight" role="status" hidden>
             <span id="highlight-context" class="highlight-context">BIG PLAY</span>
@@ -44,6 +54,7 @@
               <span id="highlight-team"></span>
             </div>
             <span id="highlight-detail"></span>
+            <figure class="touchdown-celebration" hidden></figure>
             <svg class="highlight-art" viewBox="0 0 200 160" aria-hidden="true">
               <g class="kick-art">
                 <path d="M60 15v70h80V15M100 85v65" fill="none" stroke="#f6d792" stroke-width="7" />
@@ -144,6 +155,13 @@
               </pattern>
               <filter id="drive-outline" filterUnits="userSpaceOnUse" x="-40" y="-40" width="1080" height="520" color-interpolation-filters="sRGB">
                 <feMorphology in="SourceAlpha" operator="dilate" radius="1" result="outline" />
+                <feFlood flood-color="#16212a" />
+                <feComposite in2="outline" operator="in" />
+                <feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+              <!-- Outline transparent logo artwork so white-only marks remain legible on the white pin. -->
+              <filter id="pin-logo-outline" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
+                <feMorphology in="SourceAlpha" operator="dilate" radius="2" result="outline" />
                 <feFlood flood-color="#16212a" />
                 <feComposite in2="outline" operator="in" />
                 <feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>

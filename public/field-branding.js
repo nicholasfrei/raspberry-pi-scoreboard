@@ -21,6 +21,16 @@ function colorDistance(a, b) {
   return Math.hypot(...a.map((channel, index) => channel - b[index]));
 }
 
+export function badgeInk(color) {
+  if (!/^#[0-9a-f]{6}$/i.test(color ?? "")) return "#FFFFFF";
+  const channels = color.slice(1).match(/../g).map((channel) => {
+    const value = parseInt(channel, 16) / 255;
+    return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+  });
+  const luminance = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+  return luminance > .179 ? "#000000" : "#FFFFFF";
+}
+
 export function fieldBranding(team, homeTeam = null) {
   let color = team.color;
   // Only the away end zone supplies a home team for comparison. Never change
@@ -36,7 +46,7 @@ export function fieldBranding(team, homeTeam = null) {
       }
     }
   }
-  return { color, ink: "#FFFFFF" };
+  return { color, ink: badgeInk(color) };
 }
 
 export function endzoneTextLayout(bounds) {

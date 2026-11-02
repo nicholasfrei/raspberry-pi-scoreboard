@@ -29,7 +29,8 @@ test("away end zone is left, home end zone is right, and midfield has the home l
   assert.match(app, /const awayBranding = fieldBranding\(away, home\)/);
   assert.match(app, /\["#endzone-school", away\.mascot\]/);
   assert.match(app, /\["#endzone-mascot", home\.mascot\]/);
-  assert.match(app, /if \(home\.logo\) logo\.setAttribute\("href", home\.logo\)/);
+  assert.match(app, /const logos = logoCandidates\(home\)/);
+  assert.match(app, /if \(logos\.length\) logo\.setAttribute\("href", logos\[0\]\)/);
 });
 
 test("possession and first-down lines reach both edges of the turf", async () => {
