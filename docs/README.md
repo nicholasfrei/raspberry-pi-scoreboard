@@ -11,6 +11,8 @@ You can run the scoreboard on your computer before buying any display hardware.
   branding, ball position, feed failures, and big-play previews.
 - **[Raspberry Pi build](raspberry-pi.md):** choose parts, install the app, enable
   automatic startup, and mount a compact screen safely.
+- **[Finished build photos](../README.md#finished-build):** see the assembled
+  scoreboard, Raspberry Pi mounting, and cable layout.
 
 ## References
 
