@@ -304,6 +304,7 @@ body {
 .field-canvas { flex: 1; min-height: 0; width: 100%; aspect-ratio: 1000 / 440; }
 .football-field { display: block; width: 100%; height: 100%; }
 #field-logo { opacity: .32; }
+.field-conference-logo { opacity: .7; pointer-events: none; }
 
 .footer-bar {
   display: flex;
@@ -346,6 +347,7 @@ body {
 .next-label { color: var(--gold); font-size: var(--type-detail); font-weight: 700; letter-spacing: .1em; }
 .next-game strong { color: #f4f1e8; font-size: var(--type-detail); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 #next-detail, #next-predictor, #leader-predictor { color: #adbac7; font-size: var(--type-detail); font-weight: 400; line-height: 1.4; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+#next-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .win-chance-favorite { display: inline-block; padding: 3px 10px; border-radius: 5px; background: var(--win-chance-color); color: var(--win-chance-ink); font-weight: 700; }
 #leader-predictor[hidden] { display: none; }
 .feed-status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; min-height: 29px; color: var(--muted); font-size: var(--type-caption); font-weight: 400; letter-spacing: .04em; text-align: right; }
@@ -515,6 +517,8 @@ body {
 .footer-bar:has(.game-leaders:not([hidden])) #next-opponent { grid-area: opponent; }
 .footer-bar:has(.game-leaders:not([hidden])) #next-detail { grid-area: detail; }
 .footer-bar:has(.game-leaders:not([hidden])) #next-predictor { grid-area: predictor; }
+.footer-bar:has(.game-leaders:not([hidden])) #next-detail { justify-content: center; text-align: center; }
+.footer-bar:has(.game-leaders:not([hidden])) #next-predictor { text-align: right; }
 /* If score text uses the spare space, prioritize leaders and feed status. */
 @container footer (max-height: 305px) {
   .footer-bar:has(.game-leaders:not([hidden])) .next-game { display: none; }

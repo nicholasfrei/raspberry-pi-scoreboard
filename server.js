@@ -7,6 +7,7 @@ import { loadConfig } from "./src/config.js";
 import { createTeamSelection } from "./src/team-selection.js";
 import { createReplayFrames, REPLAY_GAMES } from "./src/replay.js";
 import { createGameBrowser, isFootballLeague, isValidGameWeek } from "./src/game-browser.js";
+import { getFieldConference } from "./src/espn.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -35,7 +36,9 @@ async function loadReplay(key) {
       throw error;
     }));
   }
-  return replayCache.get(key);
+  const frames = await replayCache.get(key);
+  const fieldConference = await getFieldConference(frames[0]?.spotlight);
+  return frames.map((frame) => ({ ...frame, spotlight: { ...frame.spotlight, fieldConference } }));
 }
 
 function sendJson(response, statusCode, value) {

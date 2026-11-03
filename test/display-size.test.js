@@ -43,9 +43,11 @@ test("replay tools use a compact shared row and reserve footer space without a r
     "primary game information keeps its natural height while the field row yields space");
 });
 
-test("Next Up aligns kickoff and win chance with the opponent, not between footer rows", async () => {
+test("Next Up centers kickoff details and right-aligns the win chance in the footer row", async () => {
   const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
   assert.match(css, /\.footer-bar:has\(\.game-leaders:not\(\[hidden\]\)\) \.next-game\s*\{[^}]*grid-template-areas: "label \. \." "opponent detail predictor";[^}]*align-items: baseline;/);
+  assert.match(css, /\.footer-bar:has\(\.game-leaders:not\(\[hidden\]\)\) #next-detail\s*\{[^}]*justify-content: center;[^}]*text-align: center;/);
+  assert.match(css, /\.footer-bar:has\(\.game-leaders:not\(\[hidden\]\)\) #next-predictor\s*\{[^}]*text-align: right;/);
 });
 
 test("the first-pass type scale keeps primary game information prominent without oversized scores cards", async () => {

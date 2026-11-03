@@ -20,14 +20,29 @@ test("without a matchup comparison, teams keep their primary colors regardless o
   assert.equal(fieldBranding({ color: "#154733" }).color, "#154733");
 });
 
-test("light home and away end zones use dark lettering, including a white alternate", () => {
+test("light end zones use dark lettering; a white away alternate uses the primary color", () => {
   assert.deepEqual(fieldBranding({ color: "#FFFFFF" }), { color: "#FFFFFF", ink: "#000000" });
   const away = { color: "#500000", alternateColor: "#FFFFFF" };
   const home = { color: "#500000" };
-  assert.deepEqual(fieldBranding(away, home), { color: "#FFFFFF", ink: "#000000" });
+  assert.deepEqual(fieldBranding(away, home), { color: "#FFFFFF", ink: "#500000" });
   assert.deepEqual(fieldBranding(home), { color: "#500000", ink: "#FFFFFF" });
   assert.deepEqual(fieldBranding({ color: "#A41F35", alternateColor: "#FEE123" }, home),
     { color: "#A41F35", ink: "#FFFFFF" }, "a distinct primary does not switch just to use an alternate");
+});
+
+test("Texas A&M at South Carolina uses maroon lettering on the white away end zone", () => {
+  const away = Object.freeze({ color: "#500000", alternateColor: "#FFFFFF" });
+  const home = Object.freeze({ color: "#73000A", alternateColor: "#000000" });
+  assert.deepEqual(fieldBranding(away, home), { color: "#FFFFFF", ink: "#500000" });
+  assert.deepEqual(fieldBranding(home), { color: "#73000A", ink: "#FFFFFF" });
+  assert.deepEqual(fieldBranding(away), { color: "#500000", ink: "#FFFFFF" });
+});
+
+test("white away alternates recognize lowercase white and reject low-contrast primary ink", () => {
+  assert.deepEqual(fieldBranding({ color: "#003366", alternateColor: "#ffffff" }, { color: "#003366" }),
+    { color: "#ffffff", ink: "#003366" });
+  assert.deepEqual(fieldBranding({ color: "#F1B82D", alternateColor: "#FFFFFF" }, { color: "#F1B82D" }),
+    { color: "#FFFFFF", ink: "#000000" });
 });
 
 test("Packers green end zones use white lettering", () => {

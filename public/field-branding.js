@@ -46,7 +46,10 @@ export function fieldBranding(team, homeTeam = null) {
       }
     }
   }
-  return { color, ink: badgeInk(color) };
+  const whiteAlternate = homeTeam && color !== team.color && /^#ffffff$/i.test(color);
+  // Keep the away identity on white paint, but never use a pale primary as ink.
+  const ink = whiteAlternate && badgeInk(team.color) === "#FFFFFF" ? team.color : badgeInk(color);
+  return { color, ink };
 }
 
 export function endzoneTextLayout(bounds) {

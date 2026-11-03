@@ -77,6 +77,9 @@
               <span id="game-detail" hidden>Checking the latest score…</span>
             </div>
             <div class="favorite-tools">
+              <button id="team-search-open" class="team-search-open" type="button" aria-label="Find teams to add" title="Find teams" aria-haspopup="dialog">
+                <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="13.5" cy="13.5" r="10"/><path d="m21 21 7 7"/></svg>
+              </button>
               <div class="favorite-selector">
                 <button id="team-picker-toggle" class="favorite-team favorite-toggle" type="button" aria-label="Choose favorite team" aria-controls="team-menu" aria-expanded="false" hidden></button>
                 <div id="team-menu" class="team-menu" hidden>
@@ -84,13 +87,10 @@
                   <button id="favorites-done" type="button" hidden>Done</button>
                 </div>
               </div>
-              <button id="team-search-open" class="team-search-open" type="button" aria-label="Find teams to add" title="Find teams" aria-haspopup="dialog">
-                <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="13.5" cy="13.5" r="10"/><path d="m21 21 7 7"/></svg>
-              </button>
             </div>
             <div class="topline-actions">
-              <span id="game-status" class="status-pill"><i></i><span id="game-status-text">CONNECTING</span></span>
               <a id="browse-games" class="scores-link" href="/games">Scores</a>
+              <span id="game-status" class="status-pill"><i></i><span id="game-status-text">CONNECTING</span></span>
             </div>
           </div>
 
@@ -186,6 +186,9 @@
             </g>
             <image id="field-logo" x="405" y="155" width="190" height="130" preserveAspectRatio="xMidYMid meet" />
             <text id="field-logo-fallback" x="500" y="230" fill="#fff" text-anchor="middle" font-size="28"></text>
+            <!-- Opposite sidelines at the 25s, between the numbers and hashes. -->
+            <image id="field-conference-left" class="field-conference-logo" x="268" y="105" width="68" height="56" preserveAspectRatio="xMidYMid meet" visibility="hidden" />
+            <image id="field-conference-right" class="field-conference-logo" x="664" y="279" width="68" height="56" preserveAspectRatio="xMidYMid meet" visibility="hidden" />
             <g class="endzone-text">
               <g transform="translate(58 220) rotate(-90)"><text id="endzone-school"></text></g>
               <g transform="translate(942 220) rotate(90)"><text id="endzone-mascot"></text></g>

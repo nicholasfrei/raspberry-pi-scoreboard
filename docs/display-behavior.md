@@ -94,7 +94,9 @@ does not preserve the previous game data.
   uses the home team's color and mascot. End zones use each team's primary
   color, including green teams. When the primaries are perceptually close, only
   the away end zone uses its secondary color, and only if that color is farther
-  from the home primary. Other team branding is unchanged. White Graduate lettering leaves
+  from the home primary. A white away alternate uses that team's primary color
+  for the lettering, falling back to black if the primary is too light on white.
+  Other team branding is unchanged. Contrasting Graduate lettering leaves
   clear margins on all sides. Both end-zone
   names share a uniform scale without stretching the font, with a dark
   outline for bright backgrounds. Neutral-site
@@ -104,6 +106,11 @@ does not preserve the previous game data.
   cached for 24 hours for college teams and one minute for NFL teams (whose metadata
   includes current division standings), with schedule/cached fallbacks during outages.
   Team and conference cache keys include the league to keep overlapping IDs separate.
+- NCAAF fields paint the designated home team's conference logo at both 25-yard
+  lines, between the numbers and hashes on opposite sidelines. Current ESPN team
+  membership and conference artwork are resolved dynamically and cached for 24
+  hours, including in recorded replays; old event affiliations never determine
+  these marks. NFL games, independents and unavailable artwork leave them blank.
 - W–L records appear without the word “Overall.” College teams retain conference
   records when supplied, for example `3-5 (1-4 SEC)`. NFL teams show the provider's
   current division standing, for example `2-4 · 2nd in NFC East`, instead of a

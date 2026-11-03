@@ -159,6 +159,50 @@ test("scoreboard header uses the same color-first logo order and falls back to d
   assert.equal(container.textContent, "IND");
 });
 
+test("college conference marks sit at opposite 25s without covering numbers, hashes or routes", () => {
+  for (const [side, percent, top, bottom] of [["left", 25, 90, 171], ["right", 75, 269, 350]]) {
+    const image = html.match(new RegExp(`<image id="field-conference-${side}"([^>]+)/>`))?.[1];
+    assert.ok(image);
+    const attr = (name) => Number(image.match(new RegExp(`\\b${name}="([\\d.]+)"`))?.[1]);
+    assert.equal(attr("x") + attr("width") / 2, 104 + percent * 7.92);
+    assert.ok(attr("y") > top && attr("y") + attr("height") < bottom);
+    assert.match(image, /preserveAspectRatio="xMidYMid meet"/);
+    assert.match(image, /visibility="hidden"/);
+    assert.ok(html.indexOf(`id="field-conference-${side}"`) < html.indexOf('id="drive-illustration"'));
+  }
+});
+
+test("both conference logos use dynamic artwork, fall back on failure, and clear for NFL or missing data", () => {
+  const view = fieldView();
+  const start = source.indexOf("function updateField(game) {");
+  const end = source.indexOf("\nfunction updateBallMarkers(game)", start);
+  const updateField = runInNewContext(`${logoCandidatesSource}\n${source.slice(start, end)}; updateField`, {
+    document: { querySelector: view.node }, fieldBranding: () => ({}), fitEndzoneLabels() {}, updateBallMarkers() {},
+  });
+  const college = { ...game, league: "college-football", fieldConference: { name: "Big 12", logos: ["big12.png", "big12-dark.png"] },
+    selectedTeam: { ...game.selectedTeam, mascot: "Utes" }, opponent: { ...game.opponent, mascot: "Razorbacks" } };
+  updateField(college);
+  for (const side of ["left", "right"]) {
+    const mark = view.node(`#field-conference-${side}`);
+    assert.equal(mark.getAttribute("href"), "big12.png");
+    assert.equal(mark.getAttribute("visibility"), "visible");
+    assert.equal(mark.getAttribute("aria-label"), "Big 12 logo");
+    mark.onerror();
+    assert.equal(mark.getAttribute("href"), "big12-dark.png");
+    mark.onerror();
+    assert.equal(mark.getAttribute("visibility"), "hidden");
+    assert.equal(mark.getAttribute("href"), undefined);
+  }
+  for (const change of [{ league: "nfl" }, { fieldConference: null }, { fieldConference: { name: "Independents", logos: [] } }]) {
+    updateField(college);
+    updateField({ ...college, ...change });
+    for (const side of ["left", "right"]) {
+      assert.equal(view.node(`#field-conference-${side}`).getAttribute("href"), undefined);
+      assert.equal(view.node(`#field-conference-${side}`).getAttribute("visibility"), "hidden");
+    }
+  }
+});
+
 test("the pin prefers the provider's default color logo and falls back to existing artwork on error", () => {
   const defaultLogo = "https://example.test/indiana-color.png";
   const darkLogo = "https://example.test/indiana-white.png";

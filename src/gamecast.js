@@ -18,6 +18,31 @@ function recentPlays(summary) {
   return [...byId.values()].sort(comparePlays);
 }
 
+function liveWinProbability(points, game) {
+  if (game.state !== "live" || !Array.isArray(points)) return null;
+  let point = null;
+  for (let index = points.length - 1; index >= 0; index--) {
+    const entry = points[index];
+    const home = Number(entry?.homeWinPercentage);
+    const tie = Number(entry?.tiePercentage ?? 0);
+    if (Number.isFinite(home) && home >= 0 && home <= 1
+        && Number.isFinite(tie) && tie >= 0 && tie <= 1 && home + tie <= 1.001) {
+      point = entry;
+      break;
+    }
+  }
+  if (!point) return null;
+
+  const home = Number(point.homeWinPercentage);
+  const tie = Number(point.tiePercentage ?? 0);
+  const away = Math.max(0, 1 - home - tie);
+  return {
+    selectedTeam: (game.homeAway === "home" ? home : away) * 100,
+    opponent: (game.homeAway === "home" ? away : home) * 100,
+    source: "ESPN Win Probability",
+  };
+}
+
 function driveSummary(drive, orderedPlays, scoringTeams, home, away, league) {
   const ids = new Set((drive.plays ?? []).map((play) => String(play.id)));
   const offenseId = drive.team?.id == null ? null : String(drive.team.id);
@@ -351,6 +376,7 @@ export function enrichGame(game, summary) {
     halftimeStartedAt: endOfHalf?.wallclock ?? null,
     broadcasts: updated.broadcasts.length ? updated.broadcasts : game.broadcasts ?? [],
     matchupPredictor: matchupPredictor(summary.predictor, updated),
+    liveWinProbability: liveWinProbability(summary.winprobability, updated),
     fieldContext: {
       driveId: currentDrive?.id == null ? null : String(currentDrive.id),
       lastPlayId: latestPlay?.id == null ? null : String(latestPlay.id),

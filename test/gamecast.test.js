@@ -23,6 +23,43 @@ function summary({ arkHome = false, state = "in", situation, current, previous =
 }
 const game = { id: "401856726", name: "Arkansas at Vanderbilt", venue: "FirstBank Stadium" };
 
+test("live win probability uses the newest ESPN point and maps the home/away sides", () => {
+  const frame = summary({ current: { id: "drive", team: { id: "238" }, plays: [{
+    id: "latest-play", sequenceNumber: "2", period: { number: 3 }, clock: { displayValue: "8:42" }, text: "Run for 5 yards",
+  }] } });
+  frame.winprobability = [
+    { homeWinPercentage: 0.25, tiePercentage: 0, playId: "earlier-play" },
+    { homeWinPercentage: 0.625, tiePercentage: 0.125, playId: "latest-play" },
+  ];
+  const teamGame = { ...game, league: "college-football", selectedTeam: { id: "8" } };
+
+  const away = enrichGame(teamGame, frame);
+  assert.deepEqual(away.liveWinProbability, {
+    selectedTeam: 25, opponent: 62.5, source: "ESPN Win Probability",
+  });
+
+  const home = enrichGame({ ...teamGame, homeAway: "home" }, { ...frame,
+    header: { ...frame.header, competitions: [{ ...frame.header.competitions[0], competitors: [
+      { ...frame.header.competitions[0].competitors[0], homeAway: "home" },
+      { ...frame.header.competitions[0].competitors[1], homeAway: "away" },
+    ] }] },
+  });
+  assert.deepEqual(home.liveWinProbability, {
+    selectedTeam: 62.5, opponent: 25, source: "ESPN Win Probability",
+  });
+});
+
+test("live win probability ignores malformed points and does not apply to a final", () => {
+  const teamGame = { ...game, league: "college-football", selectedTeam: { id: "8" } };
+  const malformed = summary();
+  malformed.winprobability = [{ homeWinPercentage: 1.5, tiePercentage: 0, playId: "bad" }];
+  assert.equal(enrichGame(teamGame, malformed).liveWinProbability, null);
+
+  const final = summary({ state: "post" });
+  final.winprobability = [{ homeWinPercentage: 0, tiePercentage: 0, playId: "end" }];
+  assert.equal(enrichGame(teamGame, final).liveWinProbability, null);
+});
+
 test("only a reported end-of-second-quarter play anchors the halftime estimate", () => {
   const frame = summary({ current: { id: "half", team: { id: "8" }, plays: [{
     id: "end", sequenceNumber: "22000", period: { number: 2 }, clock: { displayValue: "0:00" },

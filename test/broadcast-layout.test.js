@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { teamRecordLabel } from "../public/team-record.js";
 import { halftimeCountdown } from "../public/game-timing.js";
+import { winChanceTeams } from "../public/win-chance.js";
 
 const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
 
@@ -12,10 +13,12 @@ function element() {
   const classes = new Set();
   return {
     children: [], hidden: false, dataset: {}, classList: {
+      add(name) { classes.add(name); },
       toggle(name, force) { if (force) classes.add(name); else classes.delete(name); },
       contains(name) { return classes.has(name); },
     },
-    get textContent() { return text + this.children.map((child) => child.textContent).join(""); },
+    style: { setProperty() {} },
+    get textContent() { return text + this.children.map((child) => typeof child === "string" ? child : child.textContent ?? "").join(""); },
     set textContent(value) { text = value; this.children = []; },
     replaceChildren(...children) { text = ""; this.children = children; },
     append(...children) { this.children.push(...children); },
@@ -31,10 +34,17 @@ function gameView() {
   const document = { querySelector, createElement: element };
   const elements = Object.fromEntries(["gameClock", "gameDetail", "gameLabel", "gameVenue", "nextOpponent", "nextDetail"]
     .map((key) => [key, element()]));
+  elements.nextDetail = querySelector("#next-detail");
   const noop = () => {};
-  const updateGameSource = source.slice(source.indexOf("function updateGame("), source.indexOf("function updateCountdown("));
+  const nextDetailsSource = source.slice(source.indexOf("function renderNextDetails("), source.indexOf("function renderLeaders("));
+  const predictorSource = source.slice(source.indexOf("function renderPredictor("), source.indexOf("function renderNextDetails("));
+  const renderPredictor = runInNewContext(`${predictorSource}; renderPredictor`, { document, winChanceTeams });
+  const renderNextDetails = runInNewContext(`${nextDetailsSource}; renderNextDetails`, {
+    document, renderPredictor, kickoffText: () => "MON, OCT 26 · 7:15 PM",
+  });
+  const updateGameSource = source.slice(source.indexOf("function matchupTeamName("), source.indexOf("function updateCountdown("));
   const updateGame = runInNewContext(`${updateGameSource}; updateGame`, {
-    document, elements, watchedGame: null, updateCountdown: noop, updatePossession: noop, renderNextDetails: noop,
+    document, elements, watchedGame: null, updateCountdown: noop, updatePossession: noop, renderNextDetails,
     renderLeaders: noop, renderTeam: noop, updateField: noop, renderDrives: noop, setStatus: noop,
     kickoffText: () => "MON, OCT 26 · 7:15 PM", formatDate: () => "MON, OCT 26", halftimeCountdown,
   });
@@ -123,6 +133,76 @@ test("neutral-site team labels identify designated sides rather than claiming a 
   updateGame(game);
   assert.equal(querySelector("#away-side").textContent, "AWAY");
   assert.equal(querySelector("#home-side").textContent, "HOME");
+});
+
+test("Next Up names both full teams in away-at-home order and badges the TV channel", () => {
+  const { updateGame, elements, querySelector } = gameView();
+  const upcoming = {
+    state: "scheduled", homeAway: "home",
+    selectedTeam: { id: "MIZ", name: "Missouri Tigers", mascot: "Tigers", shortName: "Missouri", abbreviation: "MIZ" },
+    opponent: { id: "TEX", name: "Texas Longhorns", mascot: "Longhorns", shortName: "Texas", abbreviation: "TEX" },
+    broadcasts: ["Fox"],
+    matchupPredictor: { selectedTeam: 45, opponent: 55, source: "ESPN Analytics" },
+  };
+  updateGame({ ...game, state: "final" }, upcoming);
+
+  assert.equal(elements.nextOpponent.textContent, "Texas Longhorns @ Missouri Tigers");
+  assert.equal(elements.nextDetail.children[0].textContent, "MON, OCT 26 · 7:15 PM");
+  assert.equal(elements.nextDetail.children[1].textContent, "·");
+  assert.equal(elements.nextDetail.children[2].className, "broadcast-badge");
+  assert.equal(elements.nextDetail.children[2].textContent, "Fox");
+  assert.equal(querySelector("#next-predictor").textContent, "Win chance: MIZ 45.0% · TEX 55.0%");
+});
+
+test("Next Up builds full names from team location and mascot when display names are missing", () => {
+  const { updateGame, elements } = gameView();
+  updateGame({ ...game, state: "live" }, {
+    state: "scheduled", homeAway: "away",
+    selectedTeam: { location: "Chicago", mascot: "Bears", shortName: "Bears" },
+    opponent: { location: "Seattle", mascot: "Seahawks", shortName: "Seahawks" },
+    broadcasts: [],
+  });
+
+  assert.equal(elements.nextOpponent.textContent, "Chicago Bears @ Seattle Seahawks");
+  assert.equal(elements.nextDetail.children[2].textContent, "TBD");
+});
+
+test("the live win probability in Next Up refreshes with each field update", () => {
+  const { updateGame, querySelector } = gameView();
+  const liveGame = {
+    ...game,
+    state: "live",
+    homeAway: "home",
+    selectedTeam: { id: "CHI", abbreviation: "CHI", color: "#C83803" },
+    opponent: { id: "SEA", abbreviation: "SEA", color: "#002244" },
+    matchupPredictor: { selectedTeam: 20, opponent: 80, source: "ESPN Analytics" },
+  };
+  const nextGame = {
+    state: "scheduled", homeAway: "home", selectedTeam: { id: "next-home", name: "Home Team" },
+    opponent: { id: "next-away", name: "Away Team" },
+    matchupPredictor: { selectedTeam: 30, opponent: 70, source: "ESPN Analytics" },
+  };
+
+  updateGame({ ...liveGame, liveWinProbability: { selectedTeam: 64.9, opponent: 35.1, source: "ESPN Win Probability" } }, nextGame);
+  assert.equal(querySelector("#next-predictor").textContent,
+    "Win probability: CHI 64.9% · SEA 35.1%");
+
+  updateGame({ ...liveGame, liveWinProbability: { selectedTeam: 58.2, opponent: 41.8, source: "ESPN Win Probability" } }, nextGame);
+  assert.equal(querySelector("#next-predictor").textContent,
+    "Win probability: CHI 58.2% · SEA 41.8%");
+});
+
+test("the fresh footer status keeps its update time without the ESPN DATA prefix", () => {
+  const start = source.indexOf("function setFeedState(");
+  const end = source.indexOf("\nlet refreshing", start);
+  const setFeedStateSource = source.slice(start, end);
+  const elements = { feedDot: element(), feedLabel: element() };
+  const setFeedState = runInNewContext(`${setFeedStateSource}; setFeedState`, {
+    elements, formatKickoff: () => "7:15 PM",
+  });
+
+  setFeedState("fresh", "2026-11-02T01:15:00Z");
+  assert.equal(elements.feedLabel.textContent, "UPDATED 7:15 PM");
 });
 
 test("team headings use full NFL names while retaining college event rankings and complete records", () => {

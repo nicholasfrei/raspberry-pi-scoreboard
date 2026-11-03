@@ -1,5 +1,6 @@
 import { normalizeGame } from "./scoreboard.js";
 import { enrichGame } from "./gamecast.js";
+import { getFieldConference } from "./espn.js";
 
 const BASE_URL = "https://site.api.espn.com/apis/site/v2/sports/football";
 export const isFootballLeague = (league) => ["nfl", "college-football"].includes(league);
@@ -71,6 +72,7 @@ export function createGameBrowser({ timeZone = "America/Chicago", fetchImpl = fe
           { league, teamId: String(home.team.id) });
         if (!game) throw new Error("Game unavailable");
         const spotlight = enrichGame(game, summary);
+        spotlight.fieldConference = await getFieldConference(spotlight, { fetchImpl });
         return { team: spotlight.selectedTeam, league, spotlight, nextGame: null, timeZone,
           season: header.season?.year ?? new Date(now()).getUTCFullYear(),
           refreshedAt: new Date(now()).toISOString(), source: "ESPN game summary" };

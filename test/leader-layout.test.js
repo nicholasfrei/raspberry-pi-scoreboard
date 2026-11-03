@@ -33,7 +33,7 @@ function element() {
   };
 }
 
-async function leaderView() {
+async function leaderView({ watchedGame = null } = {}) {
   const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
   const nodes = new Map();
   const querySelector = (selector) => {
@@ -42,7 +42,7 @@ async function leaderView() {
   };
   const renderer = source.slice(source.indexOf("function renderLeaders("), source.indexOf("function updateGame("));
   const render = runInNewContext(`${renderer}; renderLeaders`, {
-    document: { querySelector, createElement: element }, leaderCardTeams, showGameLeaders, watchedGame: null,
+    document: { querySelector, createElement: element }, leaderCardTeams, showGameLeaders, watchedGame, renderPredictor() {},
     setTeamLogo(node, team) { node.textContent = `${team.abbreviation} logo`; },
   });
   return { render, querySelector };
@@ -111,4 +111,17 @@ test("Next Up sits below leaders only when an actual next matchup is available",
   assert.equal(querySelector(".next-game").hidden, true);
   render({ ...game, state: "scheduled" }, false, false);
   assert.equal(querySelector(".next-game").hidden, false, "non-leader views retain their schedule panel");
+});
+
+test("live win probability is shown in the matchup row, not repeated in the leaders heading", async () => {
+  const { render, querySelector } = await leaderView({ watchedGame: { id: "live-game" } });
+  const game = { state: "live", homeAway: "away", selectedTeam: away, opponent: home,
+    liveWinProbability: { selectedTeam: 40, opponent: 60, source: "ESPN Win Probability" },
+    leaders: [{ category: "passingYards", leaders: [{ teamId: away.id, shortName: "D. Prescott" }] }] };
+
+  render(game, false, true);
+  assert.equal(querySelector("#leader-predictor").hidden, true);
+  render({ ...game, state: "final" }, false, true);
+  assert.equal(querySelector("#leader-predictor").hidden, false,
+    "retain the pregame predictor in the leaders heading when the game is no longer live");
 });

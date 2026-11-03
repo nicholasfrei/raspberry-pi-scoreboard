@@ -371,6 +371,20 @@ function updateField(game) {
   };
   if (logos.length) logo.setAttribute("href", logos[0]);
   else logo.removeAttribute("href");
+  const conference = game.league === "college-football" ? game.fieldConference : null;
+  const conferenceLogos = conference?.logos ?? [];
+  for (const selector of ["#field-conference-left", "#field-conference-right"]) {
+    const mark = document.querySelector(selector);
+    let index = 0;
+    mark.setAttribute("visibility", conferenceLogos.length ? "visible" : "hidden");
+    mark.setAttribute("aria-label", `${conference?.name ?? "Home conference"} logo`);
+    mark.onerror = () => {
+      if (++index < conferenceLogos.length) mark.setAttribute("href", conferenceLogos[index]);
+      else { mark.removeAttribute("href"); mark.setAttribute("visibility", "hidden"); }
+    };
+    if (conferenceLogos.length) mark.setAttribute("href", conferenceLogos[0]);
+    else mark.removeAttribute("href");
+  }
   updateBallMarkers(game);
 }
 
@@ -603,10 +617,14 @@ function renderTeam(side, team, league) {
   setTeamLogo(document.querySelector(`#${side}-seal`), team);
 }
 
-function renderPredictor(predictor, game) {
-  const teams = winChanceTeams(game);
+function renderPredictor(predictor, game, { includeSource = true } = {}) {
+  const live = game?.state === "live";
+  const label = live ? "Win probability" : "Win chance";
+  const prediction = live ? game.liveWinProbability : game?.matchupPredictor;
+  const chanceGame = live ? { ...game, matchupPredictor: prediction } : game;
+  const teams = winChanceTeams(chanceGame);
   if (!teams) {
-    predictor.textContent = game ? "Win chance: unavailable" : "Win chance: no game listed";
+    predictor.textContent = game ? `${label}: unavailable` : `${label}: no game listed`;
     return;
   }
   const labels = teams.map(({ text, color, ink }) => {
@@ -619,11 +637,24 @@ function renderPredictor(predictor, game) {
     }
     return label;
   });
-  predictor.replaceChildren("Win chance: ", labels[0], " · ", labels[1], ` · ${game.matchupPredictor.source}`);
+  predictor.replaceChildren(`${label}: `, labels[0], " · ", labels[1], ...(includeSource && !live ? [` · ${prediction.source}`] : []));
 }
 
-function renderNextDetails(game) {
-  renderPredictor(document.querySelector("#next-predictor"), game);
+function renderNextDetails(game, activeGame) {
+  renderPredictor(document.querySelector("#next-predictor"), activeGame?.state === "live" ? activeGame : game,
+    { includeSource: false });
+  if (!game) return;
+
+  const detail = document.querySelector("#next-detail");
+  const kickoff = document.createElement("span");
+  kickoff.textContent = kickoffText(game);
+  const divider = document.createElement("span");
+  divider.className = "meta-divider";
+  divider.textContent = "·";
+  const broadcast = document.createElement("span");
+  broadcast.className = "broadcast-badge";
+  broadcast.textContent = game.broadcasts?.join(" / ") || "TBD";
+  detail.replaceChildren(kickoff, divider, broadcast);
 }
 
 function renderLeaders(game, demo = false, hasNextMatchup = false) {
@@ -632,7 +663,7 @@ function renderLeaders(game, demo = false, hasNextMatchup = false) {
   const section = document.querySelector("#game-leaders");
   section.hidden = !visible;
   const leaderPredictor = document.querySelector("#leader-predictor");
-  leaderPredictor.hidden = !visible || !watchedGame;
+  leaderPredictor.hidden = !visible || !watchedGame || game?.state === "live";
   if (!leaderPredictor.hidden) renderPredictor(leaderPredictor, game);
   const list = document.querySelector("#leader-list");
   list.replaceChildren();
@@ -705,6 +736,11 @@ function renderLeaders(game, demo = false, hasNextMatchup = false) {
   }
 }
 
+function matchupTeamName(team) {
+  const fullName = team?.name ?? [team?.location, team?.mascot].filter(Boolean).join(" ");
+  return fullName || team?.shortName || "Unknown team";
+}
+
 function updateGame(game, nextGame, demo = false) {
   displayedGame = game;
   updateCountdown();
@@ -715,7 +751,7 @@ function updateGame(game, nextGame, demo = false) {
   updatePossession(game);
   const featuredGame = watchedGame ? game : nextGame;
   document.querySelector(".next-label").textContent = watchedGame ? "MATCHUP" : "NEXT UP";
-  renderNextDetails(featuredGame);
+  renderNextDetails(featuredGame, game);
   renderLeaders(game, demo, Boolean(featuredGame) && !demo);
   if (!game) {
     ballPlacement.reset();
@@ -777,9 +813,9 @@ function updateGame(game, nextGame, demo = false) {
   setStatus(game);
 
   if (featuredGame) {
-    const direction = featuredGame.neutralSite ? "NEUTRAL" : featuredGame.homeAway === "home" ? "HOME" : "AWAY";
-    elements.nextOpponent.textContent = `${direction} VS. ${rankedName(featuredGame.opponent).toUpperCase()}`;
-    elements.nextDetail.textContent = `${kickoffText(featuredGame)} · ${featuredGame.broadcasts?.join(" / ") || "TBD"}`;
+    const away = featuredGame.homeAway === "home" ? featuredGame.opponent : featuredGame.selectedTeam;
+    const home = featuredGame.homeAway === "home" ? featuredGame.selectedTeam : featuredGame.opponent;
+    elements.nextOpponent.textContent = `${matchupTeamName(away)} @ ${matchupTeamName(home)}`;
   } else if (upcoming) {
     elements.nextOpponent.textContent = "SCHEDULE LOADING";
     elements.nextDetail.textContent = "Check back for the next matchup";
@@ -809,7 +845,7 @@ function setFeedState(state, refreshedAt) {
 
   if (state === "fresh") {
     const time = formatKickoff(refreshedAt, { hour: "numeric", minute: "2-digit" });
-    elements.feedLabel.textContent = `ESPN DATA · UPDATED ${time}`;
+    elements.feedLabel.textContent = `UPDATED ${time}`;
   } else if (state === "stale") {
     elements.feedLabel.textContent = "SHOWING LAST KNOWN SCORE";
   } else {

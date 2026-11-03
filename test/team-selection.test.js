@@ -173,7 +173,8 @@ test("the dashboard shows one favorite and opens a vertical, touch-scrollable li
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /class="brand-bar"/);
   assert.match(html, /id="team-picker-toggle"[^>]*aria-controls="team-menu" aria-expanded="false"/);
-  assert.match(html, /id="game-status"[\s\S]*id="browse-games"/);
+  assert.match(html, /id="team-search-open"[\s\S]*class="favorite-selector"/);
+  assert.match(html, /id="browse-games"[\s\S]*id="game-status"/);
   assert.match(html, /<nav id="team-picker"[^>]*aria-label="Favorite teams"/);
   assert.match(css, /\.team-picker\s*\{[^}]*flex-direction: column;[^}]*overflow-y: auto;[^}]*touch-action: pan-y;/);
   assert.match(css, /\.favorite-team\s*\{[^}]*flex: none;[^}]*min-height: 44px;/);

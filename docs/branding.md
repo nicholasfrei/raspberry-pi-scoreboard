@@ -96,10 +96,20 @@ Contrasting Graduate lettering fits inside a centered 320 × 50 area within
 each 416 × 92 end zone, with clear margins. Both names share one uniform scale
 that preserves the font's natural proportions. Short names keep their natural
 length rather than stretching; long names shrink both labels to keep them consistent.
-Light end zones use dark text; darker ones use white. An outline separates the
+Light end zones use dark text; darker ones use white. When the away end zone
+switches to a white alternate, its lettering uses the away team's primary color
+if it contrasts with white; pale primaries fall back to black. An outline separates the
 lettering from the paint.
 Glyph bounds are fitted after the local font loads so long team names stay inside
 the end zones. The same team's logo occupies midfield.
+NCAAF fields also show the designated home team's current conference logo at both
+25-yard lines, on opposite sides between the numbers and hashes. Membership comes
+from the current team metadata (including for replays), not the event's historical
+conference or a school-to-conference table. The validated conference ID resolves
+ESPN's current conference artwork; metadata/artwork refreshes through the 24-hour
+cache. Conference lookup failures retry after one minute and retain previously
+resolved data for that same conference only. Independents, missing metadata and
+failed images leave those areas blank; NFL fields do not show conference marks.
 For neutral-site games the home team is the designated home team. The
 field is a schematic, not a replica of the stadium's painted surface.
 The fixed orientation is home offense ← and away offense →; it does not simulate

@@ -84,11 +84,16 @@ test("watching fetches the exact event summary, not a team's selected schedule g
   const calls = [];
   const browser = createGameBrowser({ timeZone: "America/New_York", fetchImpl: async (url) => {
     calls.push(url);
+    if (url.endsWith("/teams/1")) return { ok: true, json: async () => ({ team: {
+      ...game.competitions[0].competitors[0].team, groups: { id: "4" },
+    } }) };
+    if (url.endsWith("/groups/4")) return { ok: true, json: async () => ({ id: "4", isConference: true, shortName: "Big 12" }) };
     return { ok: true, json: async () => ({ header: { ...game, season: { year: 2026 } } }) };
   } });
   const payload = await browser.watch("college-football", "123");
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 3);
   assert.match(calls[0], /college-football\/summary\?event=123$/);
+  assert.equal(payload.spotlight.fieldConference.name, "Big 12");
   assert.equal(payload.spotlight.id, "123");
   assert.equal(payload.spotlight.state, "live");
   assert.equal(payload.team.id, "1");
