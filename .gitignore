@@ -4,3 +4,5 @@ node_modules/
 coverage/
 .openchamber/
 logs/
+dist/
+__pycache__/

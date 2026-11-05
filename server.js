@@ -81,6 +81,11 @@ const server = createServer(async (request, response) => {
     return;
   }
 
+  if (pathname === "/api/health") {
+    sendJson(response, 200, { status: "ok" });
+    return;
+  }
+
   if (pathname === "/api/teams/search") {
     const league = url.searchParams.get("league") || undefined;
     const division = url.searchParams.get("division") || undefined;
