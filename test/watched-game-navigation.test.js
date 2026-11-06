@@ -15,7 +15,11 @@ const upcomingSource = (await readFile(new URL("../public/favorite-upcoming.js",
   .replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
 // Execute the real Scores renderer/click handlers, dashboard controller,
 // startup wiring, and return navigation. Only rendering and poll cadence are stubbed.
-const controller = appSource.slice(appSource.indexOf("let refreshing = false;"), appSource.indexOf("async function startDriveDemo()"));
+const controllerStart = appSource.indexOf("let refreshing = false;");
+// Match the function name without depending on its parameter list.
+const controllerEnd = appSource.indexOf("async function startDriveDemo(");
+assert.ok(controllerStart >= 0 && controllerEnd > controllerStart, "dashboard controller source boundaries must exist in order");
+const controller = appSource.slice(controllerStart, controllerEnd);
 const startup = appSource.slice(appSource.lastIndexOf("  let holdStorage;"), appSource.lastIndexOf("\n}"));
 assert.ok(startup.includes("watchedGameHold.start()") && controller.includes("async function refreshScoreboard()"));
 const settle = () => new Promise((resolve) => setImmediate(resolve));

@@ -170,6 +170,38 @@ test("countdowns replace plays in every league; live/final/halftime restore play
   }
 });
 
+test("selected future games keep favorites upcoming outside the countdown window in every league", () => {
+  const kickoffAt = new Date(Date.now() + 3 * 24 * 60 * 60_000).toISOString();
+  const schedules = Object.fromEntries(favorites.map((team) => [team.key, {
+    games: [game(team, "favorite-next", kickoffAt)],
+  }]));
+  for (const team of favorites) {
+    for (const start of [{ kickoffAt }, { kickoffAt, timeTbd: true }, { kickoffAt: null }, { kickoffAt: "invalid" }]) {
+      const panel = panelFixture();
+      const selected = game(team, "selected-future", kickoffAt, {
+        ...start, selectedTeam: { id: "unrelated", name: "Not a favorite" },
+        sport: ["nba", "mens-college-basketball"].includes(team.key.split(":")[0]) ? "basketball" : "football",
+      });
+      assert.equal(kickoffCountdown(selected), null);
+      panel.set(favorites, schedules, { spotlight: selected });
+      panel.renderDrives(selected);
+      assert.equal(panel.node("#favorite-upcoming").hidden, false);
+      assert.equal(panel.node("#drive-content").hidden, true);
+      assert.equal(panel.node("#final-view-toggle").hidden, true);
+      assert.equal(panel.node("#plays-heading").textContent, "FAVORITES UPCOMING");
+      assert.equal(panel.node(".play-panel").attributes["aria-label"], "Favorites upcoming games");
+      assert.equal(panel.node("#favorite-upcoming-list").children.length, favorites.length);
+      for (const favorite of favorites) assert.ok(text(panel.node("#favorite-upcoming-list")).includes(favorite.name));
+      assert.doesNotMatch(text(panel.node("#favorite-upcoming-list")), /Not a favorite/);
+      const renders = panel.fieldRenders;
+      panel.updateCountdown();
+      assert.equal(panel.node("#kickoff-countdown").hidden, true, "the countdown still only appears within 24 hours");
+      assert.equal(panel.node("#favorite-upcoming").hidden, false);
+      assert.equal(panel.fieldRenders, renders, "countdown ticks do not redraw the future game");
+    }
+  }
+});
+
 test("final games toggle upcoming favorites and plays in every league without refreshes overriding the preference", () => {
   for (const team of favorites) {
     const storage = new Map(), panel = panelFixture(storage);

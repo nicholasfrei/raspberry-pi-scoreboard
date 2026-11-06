@@ -83,7 +83,7 @@ export function renderFavoriteUpcoming(container, rows, { document, kickoffText 
     content.append(identity, matchup, start);
     if (broadcast) {
       const channel = document.createElement("span");
-      channel.className = "favorite-upcoming-broadcast";
+      channel.className = "broadcast-badge favorite-upcoming-broadcast";
       channel.textContent = broadcast;
       content.append(channel);
     }

@@ -563,7 +563,7 @@ try { if (localStorage.getItem(FINAL_PLAY_VIEW_KEY) === "upcoming") finalPlayVie
 catch { /* Keep the in-memory preference when storage is unavailable. */ }
 
 function showUpcomingFavorites(game) {
-  return kickoffCountdown(game) !== null || (game?.state === "final" && finalPlayView === "upcoming");
+  return game?.state === "scheduled" || (game?.state === "final" && finalPlayView === "upcoming");
 }
 
 function renderUpcomingFavorites() {

@@ -505,11 +505,12 @@ body {
 #favorite-upcoming-list { list-style: none; margin: 14px 0 0; padding: 0; }
 .favorite-upcoming-item { border-bottom: 1px solid var(--panel-border); border-left: 3px solid transparent; }
 .favorite-upcoming-item:first-child { border: 0; border-left: 3px solid var(--gold); border-radius: 7px; background: #373e47; }
-.favorite-upcoming-content { display: grid; gap: 8px; padding: 18px 16px; border-radius: inherit; }
+.favorite-upcoming-content { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; padding: 18px 16px; border-radius: inherit; }
 a.favorite-upcoming-content { color: inherit; text-decoration: none; }
 a.favorite-upcoming-content:hover { background: #454e59; }
 a.favorite-upcoming-content:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; background: #454e59; }
 .favorite-upcoming-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.favorite-upcoming-team, .favorite-upcoming-opponent { grid-column: 1 / -1; }
 .favorite-upcoming-team img { flex: none; width: 40px; height: 40px; object-fit: contain; }
 .favorite-upcoming-team img[hidden] { display: none; }
 .favorite-upcoming-team strong { min-width: 0; color: #f5f4eb; font-size: var(--type-period); line-height: 1.15; overflow-wrap: anywhere; }
@@ -517,7 +518,7 @@ a.favorite-upcoming-content:focus-visible { outline: 3px solid var(--gold); outl
 .favorite-upcoming-opponent { color: var(--paper); font-size: var(--type-detail); line-height: 1.3; overflow-wrap: anywhere; }
 .favorite-upcoming-opponent:empty { display: none; }
 .favorite-upcoming-start { color: #f5f4eb; font-size: var(--type-label); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
-.favorite-upcoming-broadcast { color: var(--paper); font-size: var(--type-detail); line-height: 1.3; overflow-wrap: anywhere; }
+.favorite-upcoming-broadcast { align-self: center; justify-self: start; max-width: 100%; }
 .favorite-upcoming-warning, .favorite-upcoming-empty { color: var(--paper); font-size: var(--type-detail); line-height: 1.4; }
 #recent-plays { list-style: none; margin: 0; padding: 0; }
 #recent-plays li { display: block; padding: 16px 0; border-bottom: 1px solid var(--panel-border); font-size: var(--type-body); line-height: 1.45; color: #cdd9e5; }

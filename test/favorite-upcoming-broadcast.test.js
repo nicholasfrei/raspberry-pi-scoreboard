@@ -21,9 +21,9 @@ function render(schedule) {
   renderFavoriteUpcoming(list, favoriteUpcomingGames([favorite], { [favorite.key]: schedule }), { document, kickoffText });
   return list.children[0].children[0];
 }
-const channel = (content) => content.children.find((child) => child.className === "favorite-upcoming-broadcast");
+const channel = (content) => content.children.find((child) => child.className?.includes("favorite-upcoming-broadcast"));
 
-test("favorites upcoming displays schedule TV and streaming networks immediately below kickoff", async () => {
+test("favorites upcoming displays the boxed TV channel beside kickoff", async () => {
   for (const [league, teamId] of [["nfl", "6"], ["college-football", "8"], ["nba", "24"], ["mens-college-basketball", "8"]]) {
     const team = { key: `${league}:${teamId}`, name: "Favorite" };
     const calls = [];
@@ -44,6 +44,7 @@ test("favorites upcoming displays schedule TV and streaming networks immediately
     const content = list.children[0].children[0];
     const startIndex = content.children.findIndex((child) => child.className === "favorite-upcoming-start");
     assert.equal(content.children[startIndex + 1], channel(content));
+    assert.ok(channel(content).className.includes("broadcast-badge"));
     assert.equal(channel(content).textContent, "ABC / ESPN+");
     assert.match(content.attributes["aria-label"], /12:00 PM, ABC \/ ESPN\+$/);
     assert.equal(calls.length, 1, "channels use schedule data without extra summary requests");
