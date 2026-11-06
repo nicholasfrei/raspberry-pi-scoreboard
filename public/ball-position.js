@@ -14,6 +14,7 @@ function compareInOrder(order, currentId, previousId) {
 
 export function ballPositionFallback(game) {
   if (game.state === "final") return "FINAL";
+  if (game.state === "scheduled") return "Countdown";
   if (game.state !== "live") return "Ball position appears during play";
   const type = game.fieldContext?.lastPlayType ?? "";
   if (game.fieldContext?.scoring) return `${/touchdown/i.test(`${type} ${game.fieldContext.scoringType ?? ""}`) ? "TOUCHDOWN" : "SCORING PLAY"} · awaiting next play`;

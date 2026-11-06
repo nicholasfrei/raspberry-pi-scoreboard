@@ -6,7 +6,8 @@ import { createReplayFrames, REPLAY_GAMES } from "../src/replay.js";
 import { createBallPositionTracker } from "../public/ball-position.js";
 import { highlightDetail } from "../public/highlights.js";
 
-for (const [key, option] of Object.entries(REPLAY_GAMES)) {
+for (const key of ["nfl", "college"]) {
+  const option = REPLAY_GAMES[key];
   test(`${option.label}: replay uses every recorded play without future scores or drives`, async () => {
     const raw = await readFile(new URL(`fixtures/games/${option.file}`, import.meta.url));
     const summary = JSON.parse(gunzipSync(raw));

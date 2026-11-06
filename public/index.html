@@ -25,7 +25,7 @@
         <section id="demo-controls" class="demo-controls" aria-label="Game replay controls" hidden>
           <div><strong>FULL GAME REPLAY · RECORDED ESPN PLAYS</strong><p id="demo-step" aria-live="polite">Loading replay…</p></div>
           <div class="demo-buttons">
-            <label>Game <select id="demo-game" aria-label="Replay game"><option value="nfl">NFL · Cowboys vs Eagles</option><option value="college">NCAAF · Texas vs Ole Miss</option></select></label>
+            <label>Game <select id="demo-game" aria-label="Replay game"><option value="nfl" data-sport="football">NFL · Cowboys vs Eagles</option><option value="college" data-sport="football">NCAAF · Texas vs Ole Miss</option><option value="nba" data-sport="basketball">NBA · Lakers at Timberwolves</option><option value="ncaam" data-sport="basketball">NCAAM · Chicago State at Texas</option></select></label>
             <button id="demo-toggle" type="button">Play</button>
             <button id="demo-previous" type="button">Last play</button>
             <button id="demo-next" type="button">Next play</button>
@@ -295,6 +295,7 @@
           <div class="drive-heading">
             <button id="drive-current" type="button" hidden>← Current drive</button>
             <h2 id="plays-heading">DRIVE PLAY-BY-PLAY</h2>
+            <button id="final-view-toggle" class="scores-link" type="button" aria-controls="drive-content favorite-upcoming" hidden>Upcoming Games</button>
           </div>
           <strong id="drive-title" class="drive-title" hidden></strong>
           <p id="drive-summary" class="drive-summary"></p>

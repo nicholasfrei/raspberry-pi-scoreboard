@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
-import { WATCHED_GAME_HOLD_KEY } from "../public/favorite-scheduler.js";
+import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "../public/favorite-scheduler.js";
 
 const source = (await readFile(new URL("../public/games.js", import.meta.url), "utf8")
-).replace('import { WATCHED_GAME_HOLD_KEY } from "./favorite-scheduler.js";', "");
+).replace('import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "./favorite-scheduler.js";', "");
 const styles = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
 
 function node() {
@@ -47,7 +47,7 @@ function setup(search = "?league=nfl") {
   const history = { replaceState(_state, _title, url) { location.search = new URL(url, "http://localhost").search; } };
   const fetch = (url, options) => new Promise((resolve, reject) => requests.push({ url, options, resolve, reject }));
   runInNewContext(source, { URL, URLSearchParams, Intl, Date, Number, Boolean, AbortController, AbortSignal,
-    WATCHED_GAME_HOLD_KEY, sessionStorage, document, location, history, fetch, window: { setInterval() {} } });
+    WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS, sessionStorage, document, location, history, fetch, window: { setInterval() {} } });
   return { nodes, location, requests, document, removedStorageKeys };
 }
 

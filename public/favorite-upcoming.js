@@ -1,4 +1,5 @@
 import { favoriteTeam, belongsTo } from "./favorite-status.js";
+import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "./favorite-scheduler.js";
 
 const LEAGUES = { nfl: "NFL", "college-football": "NCAAF", nba: "NBA", "mens-college-basketball": "NCAAM" };
 
@@ -39,9 +40,24 @@ export function renderFavoriteUpcoming(container, rows, { document, kickoffText 
     return;
   }
   for (const { team, game, opponent, home, league, loaded, stale } of rows) {
+    const broadcast = Array.isArray(game?.broadcasts)
+      ? [...new Set(game.broadcasts.filter((name) => typeof name === "string").map((name) => name.trim()).filter(Boolean))].join(" / ") : "";
     const item = document.createElement("li");
     item.className = "favorite-upcoming-item";
     item.dataset.favoriteKey = team.key;
+    const content = document.createElement(game ? "a" : "div");
+    content.className = "favorite-upcoming-content";
+    if (game) {
+      const href = `/?league=${encodeURIComponent(game.league)}&game=${encodeURIComponent(game.id)}`;
+      content.href = href;
+      content.setAttribute("aria-label", `Open ${team.name ?? team.mascot ?? team.key} ${home || game.neutralSite ? "vs" : "at"} ${opponent?.name ?? opponent?.shortName ?? "Opponent TBD"}, ${kickoffText(game)}${broadcast ? `, ${broadcast}` : ""}`);
+      const selectGame = () => {
+        try { sessionStorage.removeItem(WATCHED_GAME_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
+        content.href = `${href}&previewUntil=${Date.now() + WATCHED_GAME_PREVIEW_MS}`;
+      };
+      content.addEventListener("click", selectGame);
+      content.addEventListener("auxclick", (event) => { if (event.button === 1) selectGame(); });
+    }
     const identity = document.createElement("div");
     identity.className = "favorite-upcoming-team";
     if (team.logo) {
@@ -64,13 +80,20 @@ export function renderFavoriteUpcoming(container, rows, { document, kickoffText 
     start.className = "favorite-upcoming-start";
     start.textContent = game ? kickoffText(game) : loaded ? "No upcoming game listed"
       : stale ? "Schedule unavailable · retrying" : "Loading schedule…";
-    item.append(identity, matchup, start);
+    content.append(identity, matchup, start);
+    if (broadcast) {
+      const channel = document.createElement("span");
+      channel.className = "favorite-upcoming-broadcast";
+      channel.textContent = broadcast;
+      content.append(channel);
+    }
     if (stale && loaded) {
       const warning = document.createElement("span");
       warning.className = "favorite-upcoming-warning";
       warning.textContent = "Schedule delayed · last known listing";
-      item.append(warning);
+      content.append(warning);
     }
+    item.append(content);
     container.append(item);
   }
 }

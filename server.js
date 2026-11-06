@@ -39,7 +39,8 @@ async function loadReplay(key) {
     }));
   }
   const frames = await replayCache.get(key);
-  const fieldConference = await getFieldConference(frames[0]?.spotlight);
+  const fieldConference = ["nfl", "college-football"].includes(REPLAY_GAMES[key].league)
+    ? await getFieldConference(frames[0]?.spotlight) : null;
   return frames.map((frame) => ({ ...frame, spotlight: { ...frame.spotlight, fieldConference } }));
 }
 

@@ -24,7 +24,7 @@ test("URL-only favorites use the first team as default and resolve button metada
     lookup: async (team) => {
       calls.push(team.teamKey);
       const original = favorites.find((favorite) => favorite.teamUrl === team.teamUrl);
-      return { name: original.name, mascot: original.mascot, logo: `https://example.com/${team.teamKey}.png` };
+      return { name: original.name, mascot: original.mascot, logo: `https://example.com/${team.teamKey}.png`, color: "#002244" };
     },
   });
   const catalog = await registry.getCatalog();
@@ -32,6 +32,7 @@ test("URL-only favorites use the first team as default and resolve button metada
   assert.deepEqual(catalog.teams.map((team) => team.mascot), ["Cowboys", "Longhorns", "Roadrunners"]);
   assert.equal(catalog.teams[0].name, "Dallas Cowboys");
   assert.equal(catalog.teams[0].logo, "https://example.com/dal.png");
+  assert.equal(catalog.teams[0].color, "#002244");
   assert.deepEqual(await registry.getCatalog(), catalog);
   assert.deepEqual(calls, ["dal", "251", "2636"]);
 });
@@ -55,13 +56,27 @@ test("favorite metadata comes from ESPN for both abbreviations and numeric IDs",
     const choice = await getTeamChoice(favorite, { fetchImpl: async (url) => {
       assert.equal(url, `https://site.api.espn.com/apis/site/v2/sports/football/${favorite.league}/teams/${favorite.teamKey}`);
       return { ok: true, json: async () => ({ team: {
-        displayName: favorite.name, name: favorite.mascot, logos: [{ href: "https://example.com/logo.png" }],
+        id: favorite.teamKey, displayName: favorite.name, name: favorite.mascot, color: "002244", logos: [{ href: "https://example.com/logo.png" }],
       } }) };
     } });
-    assert.deepEqual(choice, { name: favorite.name, mascot: favorite.mascot, logo: "https://example.com/logo.png" });
+    assert.deepEqual(choice, { name: favorite.name, mascot: favorite.mascot, logo: "https://example.com/logo.png",
+      color: favorite.teamKey === "251" ? "#BF5700" : "#002244" });
   }
   await assert.rejects(getTeamChoice(config, { fetchImpl: async () => ({ ok: false, status: 503 }) }), /503/);
   await assert.rejects(getTeamChoice(config, { fetchImpl: async () => ({ ok: true, json: async () => ({}) }) }), /Incomplete/);
+});
+
+test("configured names and logos do not skip resolving the favorite's primary color", async () => {
+  let calls = 0;
+  const registry = createTeamSelection(parseConfig({ favorites: [favorites[0]] }), {
+    lookup: async () => { calls++; return { name: "Provider name", mascot: "Provider mascot", logo: null, color: "#002244" }; },
+  });
+  const catalog = await registry.getCatalog();
+  assert.equal(catalog.teams[0].name, favorites[0].name);
+  assert.equal(catalog.teams[0].logo, favorites[0].logo);
+  assert.equal(catalog.teams[0].color, "#002244");
+  await registry.getCatalog();
+  assert.equal(calls, 1);
 });
 
 test("favorites accept mixed leagues, inherit the display timezone and reject invalid entries", () => {
@@ -193,4 +208,14 @@ test("the favorite menu is anchored to its toggle and uses an expandable chevron
   assert.match(css, /\.team-menu\s*\{[^}]*position: absolute;[^}]*top: calc\(100% \+ 8px\);[^}]*right: 0;/);
   assert.match(css, /\.favorite-toggle::after\s*\{[^}]*border-right: 2px solid currentColor;[^}]*transform: rotate\(45deg\)/);
   assert.match(css, /\.favorite-toggle\[aria-expanded="true"\]::after\s*\{[^}]*transform: rotate\(225deg\)/);
+});
+
+test("the favorite toggle uses the selected team's primary color for its tint and border", async () => {
+  const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
+  const rules = css.match(/#team-picker-toggle[^}]+\}/g).join("\n");
+  assert.doesNotMatch(rules, /var\(--team-color\)/);
+  assert.match(rules, /border-color: color-mix\(in srgb, var\(--favorite-color, var\(--panel\)\) 60%, var\(--paper\)\)/);
+  assert.match(rules, /background: color-mix\(in srgb, var\(--favorite-color, var\(--panel\)\) 32%, var\(--panel\)\)/);
+  assert.match(rules, /#team-picker-toggle:hover, #team-picker-toggle\[aria-expanded="true"\]/);
+  assert.match(rules, /background: color-mix\(in srgb, var\(--favorite-color, var\(--panel\)\) 42%, var\(--panel\)\)/);
 });

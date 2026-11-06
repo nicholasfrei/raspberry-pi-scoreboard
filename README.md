@@ -57,8 +57,19 @@ uniformly for preview.
   and another 60 minutes have passed, then automatic rotation resumes.
 - **Scores browser:** NFL games and the NCAAF Top 25 slate, ordered by kickoff
   time and refreshed every 20 seconds. Watch another game without changing
-  saved favorites. The selected game stays on screen until 60 minutes after it
-  is confirmed final, then automatic favorite selection resumes.
+  saved favorites. Selecting a scheduled game starts a 60-minute preview from
+  the selection time, then automatic favorite selection resumes. If a fresh
+  feed response confirms the game is live (or already final) before that
+  deadline, it stays selected until 60 minutes after its first confirmed final.
+  Kickoff time alone does not extend the preview; delayed/offline feeds still
+  return at the deadline. Live and final selections use the same post-final
+  hold. Reloading preserves the hold within the browser session; selecting a
+  game again resets it. Direct game links start the preview on the first fresh
+  scheduled response when no selection deadline is available.
+- **Final-game panel:** use **Upcoming Games** / **Play-by-Play** in the panel
+  header to switch between upcoming favorites and the completed game's plays.
+  The choice is saved on this device across refreshes and final games. Live
+  games still show play-by-play, and pregame countdowns show upcoming favorites.
 - **Recorded-game demos:** step through bundled NFL and college games to
   inspect scores, penalties, field position, and highlight behavior.
 - **Basketball support:** search and add NBA or NCAAM · FBS teams, or configure
@@ -118,6 +129,11 @@ With the server running, try these previews:
   automatically at 1× or 2×. The NFL Game Leaders panel reconstructs passing,
   rushing, and receiving totals after each play, with final totals checked
   against the saved box score.
+- **[Basketball full-game replay](http://localhost:4173/?demo=basketball):**
+  Lakers–Timberwolves (NBA) or Chicago State–Texas (NCAAM). Select the game
+  above the scoreboard, then step through its recorded plays or play at 1×/2×.
+  Open [the college replay directly](http://localhost:4173/?demo=basketball&game=ncaam).
+  Final box-score leaders are omitted during replay to avoid revealing later stats.
 - **[Kickoff countdown](http://localhost:4173/?demo=countdown):** a sample
   Cowboys–Eagles matchup with kickoff simulated 24 hours after opening the page.
   The clock ticks locally without polling the live score feed.

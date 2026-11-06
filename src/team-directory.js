@@ -1,3 +1,5 @@
+import { teamBrand } from "./branding.js";
+
 const SITE_URL = "https://site.api.espn.com/apis/site/v2/sports";
 const CORE_URL = "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football";
 // Preserve the unfiltered directory's football-only behavior for existing clients.
@@ -28,7 +30,8 @@ export function createTeamDirectory({ fetchImpl = fetch } = {}) {
           ? team.abbreviation.toLowerCase() : team.id;
         return [{ key: `${league}:${teamKey}`, id: String(team.id), league, teamKey,
           name: team.displayName, mascot: team.name ?? team.displayName,
-          abbreviation: team.abbreviation ?? "", logo: team.logos?.[0]?.href ?? null }];
+          abbreviation: team.abbreviation ?? "", logo: team.logos?.[0]?.href ?? null,
+          color: teamBrand(team, league).color }];
       }).sort((a, b) => a.name.localeCompare(b.name));
       return { teams, season: sourceLeague.season?.year };
     })();

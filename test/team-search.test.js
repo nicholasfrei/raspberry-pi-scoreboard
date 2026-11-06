@@ -4,10 +4,10 @@ import { readFile } from "node:fs/promises";
 import { createTeamDirectory } from "../src/team-directory.js";
 import { createTeamSelection } from "../src/team-selection.js";
 import { parseConfig } from "../src/config.js";
-import { bindFavoriteHold, filterTeams, restoreFavorites, renderTeamPicker, renderFavoriteToggle, teamSearchTabs } from "../public/team-picker.js";
+import { bindFavoriteHold, filterTeams, restoreFavorites, hydrateFavoriteColors, renderTeamPicker, renderFavoriteToggle, teamSearchTabs } from "../public/team-picker.js";
 
 const payload = (teams) => ({ sports: [{ leagues: [{ season: { year: 2026 }, teams: teams.map((team) => ({ team })) }] }] });
-const nfl = { id: "6", abbreviation: "DAL", displayName: "Dallas Cowboys", name: "Cowboys", logos: [{ href: "https://example.com/dal.png" }] };
+const nfl = { id: "6", abbreviation: "DAL", displayName: "Dallas Cowboys", name: "Cowboys", color: "002244", logos: [{ href: "https://example.com/dal.png" }] };
 const college = { id: "251", abbreviation: "TEX", displayName: "Texas Longhorns", name: "Longhorns" };
 
 test("team picker exposes football and basketball search tabs and hides the search field", async () => {
@@ -116,6 +116,7 @@ test("directory loads both leagues once, retains NFL abbreviations and separates
   } });
   const [teams, duplicate] = await Promise.all([directory.list(), directory.list()]);
   assert.deepEqual(teams, duplicate);
+  assert.equal(teams.find((team) => team.key === "nfl:dal").color, "#002244");
   assert.equal(calls.length, 2);
   assert.ok(calls.every((url) => url.endsWith("?limit=1000")));
   assert.equal((await directory.find("nfl:6")).key, "nfl:dal");
@@ -179,8 +180,20 @@ test("search matches names, mascots and abbreviations case-insensitively with le
   assert.deepEqual(filterTeams(teams, "not a team"), []);
 });
 
+test("team search results omit the league suffix while favorites retain it", async () => {
+  const source = await readFile(new URL("../public/team-picker.js", import.meta.url), "utf8");
+  const resultsRenderer = source.slice(source.indexOf("const showResults ="), source.indexOf("const loadLeague ="));
+  assert.match(resultsRenderer, /label\.textContent = team\.name;/);
+  assert.doesNotMatch(resultsRenderer, /teamSearchTabs\[activeLeague\]\.label/);
+  const container = element();
+  renderTeamPicker(container, { teams }, teams[0].key, { document: { createElement: element } });
+  assert.equal(container.children[0].children[1].textContent, "· NFL");
+  assert.equal(container.children[1].children[1].textContent, "· NCAAF");
+});
+
 function element() {
   return { children: [], events: {}, attributes: {},
+    style: { setProperty(key, value) { this[key] = value; } },
     append(child) { this.children.push(child); }, replaceChildren() { this.children = []; },
     setAttribute(key, value) { this.attributes[key] = value; },
     removeAttribute(key) { delete this.attributes[key]; },
@@ -204,6 +217,47 @@ test("the collapsed favorite shows only the selected team and keeps its button a
   assert.equal(toggle.attributes["aria-current"], undefined, "watching an unrelated game does not mark a favorite current");
   renderFavoriteToggle(toggle, [], null, { document: { createElement: element } });
   assert.equal(toggle.hidden, true);
+});
+
+test("favorite tint stays with the button's team, including an away favorite and unrelated previews", () => {
+  const toggle = element();
+  const spurs = { key: "nba:sa", name: "San Antonio Spurs", mascot: "Spurs", color: "#000000" };
+  const kings = { key: "nba:sac", name: "Sacramento Kings", mascot: "Kings", color: "#5A2D81" };
+  const aggies = { key: "college-football:245", name: "Texas A&M Aggies", mascot: "Aggies", color: "#500000" };
+  renderFavoriteToggle(toggle, [aggies, spurs, kings], spurs.key, { document: { createElement: element } });
+  assert.equal(toggle.children[0].textContent, "Spurs");
+  assert.equal(toggle.style["--favorite-color"], spurs.color, "use San Antonio's primary, not Sacramento's home color");
+  renderFavoriteToggle(toggle, [aggies, spurs], spurs.key, { document: { createElement: element }, temporary: true });
+  assert.equal(toggle.style["--favorite-color"], spurs.color);
+  renderFavoriteToggle(toggle, [aggies, spurs], kings.key, { document: { createElement: element }, temporary: true });
+  assert.equal(toggle.children[0].textContent, "Aggies");
+  assert.equal(toggle.style["--favorite-color"], aggies.color, "fallback identity and tint must agree");
+  for (const color of [undefined, "purple", "#123; color:red"]) {
+    renderFavoriteToggle(toggle, [{ ...spurs, color }], spurs.key, { document: { createElement: element } });
+    assert.equal(toggle.style["--favorite-color"], "var(--panel)", "missing/invalid colors reset to neutral, never the matchup");
+  }
+  renderFavoriteToggle(toggle, [], null, { document: { createElement: element } });
+  assert.equal(toggle.style["--favorite-color"], "var(--panel)");
+});
+
+test("older stored favorites pick up their own colors without changing selection or order", async () => {
+  const spurs = { key: "nba:sa", name: "San Antonio Spurs", mascot: "Spurs" };
+  const aggies = { key: "college-football:245", name: "Texas A&M Aggies", mascot: "Aggies" };
+  const restored = restoreFavorites(JSON.stringify([spurs, aggies]), { teams: [{ ...aggies, color: "#500000" }] });
+  assert.equal(restored[1].color, "#500000", "configured favorite color upgrades saved metadata");
+  const calls = [];
+  assert.equal(await hydrateFavoriteColors(restored, { fetchImpl: async (url) => {
+    calls.push(url);
+    return { ok: true, json: async () => ({ teams: [
+      { key: "nba:sac", color: "#5A2D81" }, { ...spurs, color: "#000000" },
+    ] }) };
+  } }), true);
+  assert.deepEqual(calls, ["/api/teams/search?league=nba"]);
+  assert.deepEqual(restored.map((team) => [team.key, team.color]), [[spurs.key, "#000000"], [aggies.key, "#500000"]]);
+  assert.equal(await hydrateFavoriteColors(restored, { fetchImpl: () => { throw new Error("Already hydrated"); } }), false);
+  const missing = [{ ...spurs }];
+  assert.equal(await hydrateFavoriteColors(missing, { fetchImpl: async () => { throw new Error("Offline"); } }), false);
+  assert.equal(missing[0].color, undefined);
 });
 
 test("hold waits 1.5s, suppresses navigation, and cancels on swipes and released pointers", () => {
@@ -300,6 +354,16 @@ test("team search uses readable display-sized type and a viewport-bounded scroll
   assert.match(css, /\.team-search-results\s*\{[^}]*min-height: 0;[^}]*overflow-y: auto/);
 });
 
+test("favorite remove buttons stay inline with team names and have touch-sized targets", async () => {
+  const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.favorite-item\s*\{[^}]*display: flex;[^}]*align-items: center/);
+  const removeRule = css.match(/\.favorite-remove\s*\{([^}]*)\}/)[1];
+  assert.match(removeRule, /display: grid;[^}]*flex: none;[^}]*place-items: center/);
+  assert.match(removeRule, /width: 44px; height: 44px/);
+  assert.doesNotMatch(removeRule, /position: absolute|top:|right:/);
+  assert.doesNotMatch(css, /\.favorite-item:has\(\.favorite-remove:not\(\[hidden\]\)\)/);
+});
+
 test("editable favorites expose labeled X buttons, block navigation and keep a single favorite visible", () => {
   const container = element();
   let removed;
@@ -311,6 +375,7 @@ test("editable favorites expose labeled X buttons, block navigation and keep a s
   assert.equal(handle.hidden, false);
   assert.equal(handle.attributes["aria-label"], "Drag to reorder Dallas Cowboys");
   assert.equal(remove.hidden, false);
+  assert.match(remove.innerHTML, /<svg[^>]*aria-hidden="true"/);
   assert.equal(remove.attributes["aria-label"], "Remove Dallas Cowboys from favorites");
   remove.events.click(); assert.equal(removed, teams[0].key);
   let prevented = false;

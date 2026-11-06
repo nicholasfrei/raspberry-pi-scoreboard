@@ -536,9 +536,8 @@ function updateBallMarkers(game) {
     const pause = game.ballHeld && /timeout/i.test(game.fieldContext?.lastPlayType ?? "") ? "TIMEOUT · " : "";
     document.querySelector("#ball-detail").replaceChildren(pause, possession, " · ", down, ` · ${position}`);
   } else {
-    document.querySelector("#ball-detail").textContent = game.sport === "basketball"
-      ? kickoffCountdown(game) !== null ? ""
-        : game.state === "live" ? "Game in progress · play-by-play below" : "Basketball court · play-by-play below"
+    document.querySelector("#ball-detail").textContent = game.sport === "basketball" && game.state !== "scheduled"
+      ? game.state === "live" ? "Game in progress · play-by-play below" : "Basketball court · play-by-play below"
       : game.state === "live" && game.period === 2 && /halftime/i.test(game.status)
         ? "Halftime · awaiting second-half kickoff" : ballPositionFallback(game);
   }
@@ -556,6 +555,15 @@ function updateFootballMarker(game, { hidden = false } = {}) {
       if (marker.style.transform !== transform) marker.style.transform = transform;
     }
   }
+}
+
+const FINAL_PLAY_VIEW_KEY = "scoreboard-final-play-view";
+let finalPlayView = "plays";
+try { if (localStorage.getItem(FINAL_PLAY_VIEW_KEY) === "upcoming") finalPlayView = "upcoming"; }
+catch { /* Keep the in-memory preference when storage is unavailable. */ }
+
+function showUpcomingFavorites(game) {
+  return kickoffCountdown(game) !== null || (game?.state === "final" && finalPlayView === "upcoming");
 }
 
 function renderUpcomingFavorites() {
@@ -604,7 +612,10 @@ function renderDrives(game) {
       && !document.querySelector(".field-wrap").classList.contains("is-feed-delayed"),
     reducedMotion: reducedMotion.matches,
   });
-  const upcoming = kickoffCountdown(game) !== null;
+  const upcoming = showUpcomingFavorites(game);
+  const viewToggle = document.querySelector("#final-view-toggle");
+  viewToggle.hidden = game.state !== "final";
+  viewToggle.textContent = upcoming ? "Play-by-Play" : "Upcoming Games";
   document.querySelector("#favorite-upcoming").hidden = !upcoming;
   document.querySelector("#drive-content").hidden = upcoming;
   document.querySelector(".play-panel").setAttribute("aria-label", upcoming ? "Favorites upcoming games"
@@ -692,6 +703,14 @@ function renderDrives(game) {
   renderedLastPlayId = selected?.plays.at(-1)?.id ?? null;
 }
 
+document.querySelector("#final-view-toggle").addEventListener("click", () => {
+  if (displayedGame?.state !== "final") return;
+  finalPlayView = finalPlayView === "upcoming" ? "plays" : "upcoming";
+  try { localStorage.setItem(FINAL_PLAY_VIEW_KEY, finalPlayView); }
+  catch { /* The preference still lasts for this page. */ }
+  renderDrives(displayedGame);
+});
+
 document.querySelector("#drive-current").addEventListener("click", () => {
   selectedDriveId = null;
   if (displayedGame) { updateField(displayedGame); renderDrives(displayedGame); }
@@ -753,7 +772,9 @@ function renderTeam(side, team, league) {
   const record = document.querySelector(`#${side}-record`);
   record.textContent = teamRecordLabel(team, league);
   record.title = league === "nfl" && team.divisionStanding
-    ? "Current division standing from ESPN; matchup record shown when available" : "";
+    ? "Current division standing from ESPN; matchup record shown when available"
+    : league === "nba" && team.conferenceStanding
+      ? "Current conference standing from ESPN; matchup record shown when available" : "";
   document.querySelector(`#${side}-score`).textContent = team.score ?? "—";
   setTeamLogo(document.querySelector(`#${side}-seal`), team);
 }
@@ -799,7 +820,9 @@ function renderNextDetails(game, activeGame) {
 }
 
 function renderLeaders(game, demo = false, hasNextMatchup = false) {
-  const visible = showGameLeaders(game, demo);
+  // Historical basketball summaries only supply final box scores; do not show
+  // empty leader cards (or reveal those final totals before the last play).
+  const visible = !(demo && game?.sport === "basketball") && showGameLeaders(game, demo);
   document.querySelector(".next-game").hidden = visible && !hasNextMatchup;
   const section = document.querySelector("#game-leaders");
   section.hidden = !visible;
@@ -895,7 +918,8 @@ function updateGame(game, nextGame, demo = false) {
   elements.gameClock.ariaLabel = game?.sport === "basketball" ? "Period and game clock" : "Quarter and game clock";
   updatePossession(game);
   const featuredGame = watchedGame ? game : nextGame;
-  document.querySelector(".next-label").textContent = watchedGame ? "MATCHUP" : "NEXT UP";
+  document.querySelector(".next-label").textContent = demo && game?.sport === "basketball" ? "RECORDED GAME"
+    : watchedGame ? "MATCHUP" : "NEXT UP";
   renderNextDetails(featuredGame, game);
   renderLeaders(game, demo, Boolean(featuredGame) && !demo);
   if (!game) {
@@ -910,6 +934,7 @@ function updateGame(game, nextGame, demo = false) {
     document.querySelector("#drive-history").hidden = true;
     document.querySelector("#favorite-upcoming").hidden = true;
     document.querySelector("#drive-content").hidden = false;
+    document.querySelector("#final-view-toggle").hidden = true;
     document.querySelector("#plays-heading").textContent = "RECENT PLAYS";
     document.querySelector("#recent-plays").replaceChildren();
     elements.gameLabel.textContent = "SEASON SCHEDULE";
@@ -985,7 +1010,7 @@ function updateCountdown() {
   document.querySelector(".score-readout").hidden = countdown !== null;
   // The surrounding score panel is a live region; do not announce every second.
   if (countdown !== null) document.querySelector("#kickoff-countdown-value").textContent = countdown;
-  if (displayedGame && document.querySelector("#favorite-upcoming").hidden !== (countdown === null)) {
+  if (displayedGame && document.querySelector("#favorite-upcoming").hidden !== !showUpcomingFavorites(displayedGame)) {
     renderDrives(displayedGame);
     updateBallMarkers(displayedGame);
   }
@@ -1198,7 +1223,7 @@ async function refreshScoreboard() {
   }
 }
 
-async function startDriveDemo() {
+async function startDriveDemo(basketball = false) {
   let frames = [];
   let index = 0;
   let paused = true;
@@ -1211,6 +1236,9 @@ async function startDriveDemo() {
   const gameSelect = document.querySelector("#demo-game");
   const speed = document.querySelector("#demo-speed");
   controls.hidden = false;
+  for (const option of [...gameSelect.options]) {
+    if (option.dataset.sport !== (basketball ? "basketball" : "football")) option.remove();
+  }
   elements.refreshButton.hidden = true;
   elements.panel.setAttribute("aria-busy", "false");
 
@@ -1228,7 +1256,11 @@ async function startDriveDemo() {
     elements.gameStatusText.textContent = "REPLAY";
     elements.gameStatus.classList.remove("is-live");
     elements.feedLabel.textContent = "RECORDED GAME · NOT LIVE";
-    if (frame.league !== "nfl") {
+    if (basketball) {
+      elements.nextOpponent.textContent = gameSelect.selectedOptions[0].textContent;
+      elements.nextDetail.textContent = "Historical play-by-play · 5 seconds per play at 1×";
+      document.querySelector("#next-predictor").textContent = "Scores and plays are reconstructed from a completed game, not a saved live feed";
+    } else if (frame.league !== "nfl") {
       elements.nextOpponent.textContent = gameSelect.selectedOptions[0].textContent;
       elements.nextDetail.textContent = "Historical play-by-play · 5 seconds per play at 1×";
       document.querySelector("#next-predictor").textContent = "Field position is inferred from each recorded play, not a saved live feed";
@@ -1266,7 +1298,7 @@ async function startDriveDemo() {
       renderedIllustrationKey = null;
       renderedIllustratedPlayId = null;
       updateBrand(frames[0]);
-      document.title = `Game Replay · ${frames[0].team.name} Football Scoreboard`;
+      document.title = `Game Replay · ${frames[0].team.name} ${basketball ? "Basketball" : "Football"} Scoreboard`;
       render();
     } catch {
       if (requestId !== loadId) return;
@@ -1300,7 +1332,8 @@ async function startDriveDemo() {
     history.replaceState(null, "", url);
     loadGame();
   });
-  gameSelect.value = new URLSearchParams(location.search).get("game") === "college" ? "college" : "nfl";
+  const requested = new URLSearchParams(location.search).get("game");
+  gameSelect.value = basketball ? requested === "ncaam" ? "ncaam" : "nba" : requested === "college" ? "college" : "nfl";
   loadGame();
 }
 
@@ -1411,6 +1444,8 @@ function startCelebrationDemo() {
 const demo = new URLSearchParams(location.search).get("demo");
 if (demo === "drive") {
   startDriveDemo();
+} else if (demo === "basketball") {
+  startDriveDemo(true);
 } else if (demo === "countdown") {
   startCountdownDemo();
 } else if (demo === "halftime") {
@@ -1422,7 +1457,8 @@ if (demo === "drive") {
   try { holdStorage = sessionStorage; } catch { /* The hold still works without storage. */ }
   if (watchedGame) {
     try { holdStorage?.removeItem(FAVORITE_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
-    watchedGameHold = createWatchedGameHold({ watchedGame, storage: holdStorage, onExpire: () => {
+    watchedGameHold = createWatchedGameHold({ watchedGame, storage: holdStorage,
+      previewDeadline: watchParams.has("previewUntil") ? Number(watchParams.get("previewUntil")) : null, onExpire: () => {
       if (favoriteNavigationPending) return;
       favoriteNavigationPending = true;
       location.replace(watchedGameReturnUrl(location.href));

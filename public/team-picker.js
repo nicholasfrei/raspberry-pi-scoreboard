@@ -63,7 +63,7 @@ export function renderTeamPicker(container, catalog, activeKey, { document, reme
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "favorite-remove";
-      remove.textContent = "×";
+      remove.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>';
       remove.hidden = !editing;
       remove.setAttribute("aria-label", `Remove ${team.name} from favorites`);
       remove.addEventListener("click", () => onRemove(team.key));
@@ -135,6 +135,8 @@ export function renderFavoriteToggle(button, teams, activeKey, { document, tempo
   button.replaceChildren();
   button.hidden = teams.length === 0;
   const team = teams.find((favorite) => favorite.key === activeKey) ?? teams[0];
+  // The watched game's home team may be unrelated to this favorite.
+  button.style.setProperty("--favorite-color", /^#[0-9a-f]{6}$/i.test(team?.color) ? team.color : "var(--panel)");
   if (!team) return;
   if (team.logo) {
     const image = document.createElement("img");
@@ -202,10 +204,30 @@ export function restoreFavorites(saved, catalog) {
     if (Array.isArray(teams) && teams.every((team) => team && /^(nfl|college-football|nba|mens-college-basketball):[a-z0-9]+$/.test(team.key)
       && typeof team.name === "string" && typeof team.mascot === "string"
       && (!team.logo || /^https:\/\//.test(team.logo)))) {
-      return [...new Map(teams.map((team) => [team.key, team])).values()];
+      const colors = new Map(catalog.teams.map((team) => [team.key, team.color]));
+      return [...new Map(teams.map((team) => [team.key,
+        colors.get(team.key) ? { ...team, color: colors.get(team.key) } : team])).values()];
     }
   } catch { /* Fall back to configured favorites if storage is damaged. */ }
   return catalog.teams;
+}
+
+/** Upgrade older saved favorites without loading or borrowing any game's colors. */
+export async function hydrateFavoriteColors(teams, { fetchImpl = fetch } = {}) {
+  let changed = false;
+  const missing = teams.filter((team) => !/^#[0-9a-f]{6}$/i.test(team.color));
+  const leagues = [...new Set(missing.map((team) => team.key.split(":")[0]))];
+  await Promise.allSettled(leagues.map(async (league) => {
+    const response = await fetchImpl(`/api/teams/search?league=${encodeURIComponent(league)}`, { signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) return;
+    const { teams: directory } = await response.json();
+    const colors = new Map(directory.map((team) => [team.key, team.color]));
+    for (const team of missing) {
+      const color = colors.get(team.key);
+      if (/^#[0-9a-f]{6}$/i.test(color)) { team.color = color; changed = true; }
+    }
+  }));
+  return changed;
 }
 
 export function filterTeams(teams, query, league = "") {
@@ -311,7 +333,7 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
           row.append(image);
         }
         const label = document.createElement("span");
-        label.textContent = `${team.name} · ${teamSearchTabs[activeLeague].label}`;
+        label.textContent = team.name;
         row.append(label);
         const add = document.createElement("button");
         const added = teams.some((favorite) => favorite.key === team.key);
@@ -383,6 +405,12 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
     });
     input.addEventListener("input", showResults);
     render();
+    // Do not delay the scoreboard or replace menu links during a touch gesture.
+    void hydrateFavoriteColors(teams).then((changed) => {
+      if (!changed) return;
+      renderFavoriteToggle(toggle, teams, activeKey, { document, temporary });
+      if (!temporary) save();
+    });
     return activeKey;
   } catch {
     // A catalog failure must not prevent the original single-team display loading.

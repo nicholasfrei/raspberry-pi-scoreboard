@@ -1,4 +1,4 @@
-import { WATCHED_GAME_HOLD_KEY } from "./favorite-scheduler.js";
+import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "./favorite-scheduler.js";
 
 const query = new URLSearchParams(location.search);
 const requestedLeague = query.get("league");
@@ -179,10 +179,15 @@ function render(payload) {
     }
     const card = element("a", `game-card is-${game.state}`);
     card.href = `/?league=${league}&game=${encodeURIComponent(game.id)}`;
-    card.addEventListener("click", () => {
+    const selectGame = () => {
       // Selecting a game again starts a new hold, rather than restoring an old one.
       try { sessionStorage.removeItem(WATCHED_GAME_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
-    });
+      // Carry the click-time deadline through navigation, even without storage
+      // or a working game feed on the destination page.
+      if (game.state === "scheduled") card.href = `/?league=${league}&game=${encodeURIComponent(game.id)}&previewUntil=${Date.now() + WATCHED_GAME_PREVIEW_MS}`;
+    };
+    card.addEventListener("click", selectGame);
+    card.addEventListener("auxclick", (event) => { if (event.button === 1) selectGame(); });
     card.setAttribute("aria-label", `Watch ${game.name}, ${game.status}`);
     const meta = element("div", "game-card-meta");
     meta.append(element("span", "", game.state === "live" ? `LIVE · ${game.status}` : game.state === "scheduled"

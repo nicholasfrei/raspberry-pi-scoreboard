@@ -1,5 +1,5 @@
 import { normalizeGame } from "./scoreboard.js";
-import { broadcastNetworks } from "./game-details.js";
+import { broadcastNetworks, matchupPredictor } from "./game-details.js";
 import { comparePlays } from "./play-order.js";
 
 export const BASKETBALL_LEAGUES = ["nba", "mens-college-basketball"];
@@ -162,6 +162,9 @@ function preserveScheduleDetails(updated, game) {
     }
     team.record.overall ??= previous.record?.overall ?? null;
     team.record.conference ??= previous.record?.conference ?? null;
+    team.conferenceId ??= previous.conferenceId ?? null;
+    team.conferenceName ??= previous.conferenceName ?? null;
+    team.conferenceStanding ??= previous.conferenceStanding ?? null;
   }
 }
 
@@ -218,6 +221,6 @@ export function enrichBasketballGame(game, summary) {
     latestPlayOrder: plays.map((play) => play.id),
     plays,
     liveWinProbability: null,
-    matchupPredictor: null,
+    matchupPredictor: matchupPredictor(summary.predictor, updated),
   };
 }

@@ -2,6 +2,7 @@
 export const FAVORITE_PROMOTION_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export const WATCHED_GAME_FINAL_HOLD_MS = 60 * 60 * 1000;
+export const WATCHED_GAME_PREVIEW_MS = 60 * 60 * 1000;
 export const WATCHED_GAME_HOLD_KEY = "scoreboard-watched-game-hold";
 export const FAVORITE_HOLD_KEY = "scoreboard-manual-favorite-hold";
 
@@ -57,39 +58,74 @@ export function watchedGameReturnUrl(currentUrl) {
   url.searchParams.delete("league");
   url.searchParams.delete("team");
   url.searchParams.delete("autoGame");
+  url.searchParams.delete("previewUntil");
   return url.href;
 }
 
-/** Hold a scores selection for one hour after its first confirmed final result. */
-export function createWatchedGameHold({ watchedGame, onExpire, storage, now = Date.now,
+/** Preview scheduled games for an hour; a fresh live result switches to watching through final + one hour. */
+export function createWatchedGameHold({ watchedGame, previewDeadline = null, onExpire, storage, now = Date.now,
   setTimer = setTimeout, clearTimer = clearTimeout }) {
-  let deadline = null, timer = null, expired = false;
+  let deadline = Number.isFinite(previewDeadline) ? previewDeadline : null;
+  let mode = deadline === null ? null : "preview";
+  let timer = null, expired = false;
   try {
     const saved = JSON.parse(storage?.getItem(WATCHED_GAME_HOLD_KEY) ?? "null");
-    if (saved?.id === watchedGame?.id && saved?.league === watchedGame?.league
-        && typeof saved.deadline === "number" && Number.isFinite(saved.deadline)) deadline = saved.deadline;
+    if (saved?.id === watchedGame?.id && saved?.league === watchedGame?.league) {
+      if (saved.mode === "watching") {
+        mode = "watching";
+        deadline = null;
+      } else if (Number.isFinite(saved.deadline) && [undefined, "preview", "final"].includes(saved.mode)) {
+        // Deadlines saved before preview support were always post-final holds.
+        mode = saved.mode ?? "final";
+        deadline = saved.deadline;
+      }
+    }
   } catch { /* Storage is optional; the in-memory timer still works. */ }
 
-  function schedule() {
-    if (deadline === null || expired) return;
+  function save() {
+    try { storage?.setItem(WATCHED_GAME_HOLD_KEY, JSON.stringify({ ...watchedGame, mode, deadline })); }
+    catch { /* Keep the in-memory timer if storage is unavailable. */ }
+  }
+
+  function expire() {
+    if (expired) return;
+    expired = true;
     clearTimer(timer);
+    try { storage?.removeItem(WATCHED_GAME_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
+    onExpire();
+  }
+
+  function schedule() {
+    clearTimer(timer);
+    if (deadline === null || expired) return;
     timer = setTimer(() => {
       if (now() < deadline) { schedule(); return; }
-      expired = true;
-      try { storage?.removeItem(WATCHED_GAME_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
-      onExpire();
+      expire();
     }, Math.max(0, deadline - now()));
   }
 
   return {
-    start: schedule,
+    start() { if (mode) save(); schedule(); },
     observe(payload) {
+      // A late response cannot revive an expired preview, even if its timer
+      // callback was throttled while the tab was hidden.
+      if (deadline !== null && now() >= deadline) { expire(); return; }
       const game = payload?.spotlight;
-      if (deadline !== null || expired || !watchedGame?.id || payload?.stale || game?.state !== "final"
-          || String(game.id) !== watchedGame.id || game.league !== watchedGame.league) return;
-      deadline = now() + WATCHED_GAME_FINAL_HOLD_MS;
-      try { storage?.setItem(WATCHED_GAME_HOLD_KEY, JSON.stringify({ ...watchedGame, deadline })); }
-      catch { /* Keep the in-memory timer if storage is unavailable. */ }
+      if (expired || mode === "final" || !watchedGame?.id || payload?.stale
+          || !game || String(game.id) !== watchedGame.id || game.league !== watchedGame.league) return;
+      if (game.state === "final") {
+        mode = "final";
+        deadline = now() + WATCHED_GAME_FINAL_HOLD_MS;
+      } else if (game.state === "live" && mode !== "watching") {
+        mode = "watching";
+        deadline = null;
+      } else if (game.state === "scheduled" && mode === null) {
+        // Direct links have no Scores click timestamp; start on the first
+        // fresh scheduled response instead.
+        mode = "preview";
+        deadline = now() + WATCHED_GAME_PREVIEW_MS;
+      } else return;
+      save();
       schedule();
     },
     stop() { clearTimer(timer); },

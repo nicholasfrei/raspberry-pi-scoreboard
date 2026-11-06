@@ -1,4 +1,5 @@
 export const HIGHLIGHT_DURATION_MS = 15_000;
+export const BASKETBALL_HIGHLIGHT_DURATION_MS = 5_000;
 const MAX_EVENT_AGE_MS = 120_000;
 const MAX_POLL_GAP_MS = 90_000;
 
@@ -27,8 +28,7 @@ export const HIGHLIGHT_LABELS = {
 export function highlightDuration(kind) {
   if (["touchdown", "field-goal"].includes(kind)) return 180_000;
   if (kind === "safety") return 150_000;
-  if (kind === "basketball-three-pointer") return 45_000;
-  if (kind === "basketball-score") return 30_000;
+  if (["basketball-score", "basketball-three-pointer"].includes(kind)) return BASKETBALL_HIGHLIGHT_DURATION_MS;
   if (["interception", "fumble", "turnover-on-downs", "missed-field-goal", "blocked-punt", "blocked-field-goal"].includes(kind)) return 60_000;
   return ["punt", "extra-point", "extra-point-missed"].includes(kind) ? 15_000 : HIGHLIGHT_DURATION_MS;
 }

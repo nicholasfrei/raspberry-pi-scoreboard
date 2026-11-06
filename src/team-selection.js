@@ -32,7 +32,6 @@ export function createTeamSelection(config, { load = getScoreboard, lookup = get
     async getCatalog() {
       const teams = await Promise.all([...choices.values()].map(async (choice) => {
         const team = configurations.get(choice.key);
-        if (team.name && team.mascot && team.logo) return choice;
         if (!metadata.has(choice.key)) {
           metadata.set(choice.key, Promise.resolve().then(() => lookup(team)).catch(() => {
             metadata.delete(choice.key);
@@ -43,6 +42,7 @@ export function createTeamSelection(config, { load = getScoreboard, lookup = get
         return resolved ? {
           key: choice.key, name: team.name ?? resolved.name,
           mascot: team.mascot ?? resolved.mascot, logo: team.logo ?? resolved.logo,
+          ...(resolved.color ? { color: resolved.color } : {}),
         } : choice;
       }));
       return { defaultKey, teams };

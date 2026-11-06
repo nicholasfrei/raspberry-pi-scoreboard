@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createFavoriteHold, createWatchedGameHold, FAVORITE_HOLD_KEY, FAVORITE_PROMOTION_WINDOW_MS, selectFavoriteKey,
-  WATCHED_GAME_FINAL_HOLD_MS, WATCHED_GAME_HOLD_KEY, watchedGameReturnUrl } from "../public/favorite-scheduler.js";
+  WATCHED_GAME_FINAL_HOLD_MS, WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS, watchedGameReturnUrl } from "../public/favorite-scheduler.js";
 
 const favorites = ["arkansas", "texas-am", "cowboys"];
 const game = (state, kickoffAt, timeTbd = false) => ({ state, kickoffAt, timeTbd });
@@ -15,9 +15,9 @@ function holdHarness() {
     setTimer: (fn, delay) => { const id = ++nextId; timers.set(id, { fn, at: time + delay }); return id; },
     clearTimer: (id) => timers.delete(id),
     storage: { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: (key) => data.delete(key) },
-    advance(ms) {
+    advance(ms, runTimers = true) {
       time += ms;
-      for (const [id, timer] of [...timers]) if (timer.at <= time) { timers.delete(id); timer.fn(); }
+      if (runTimers) for (const [id, timer] of [...timers]) if (timer.at <= time) { timers.delete(id); timer.fn(); }
     },
   };
 }
@@ -117,7 +117,7 @@ test("a scores selection stays pinned for 60 minutes after its own fresh final",
   hold.observe({ spotlight: { id: "123", league: "college-football", state: "final" } });
   clock.advance(WATCHED_GAME_FINAL_HOLD_MS);
   assert.equal(expirations, 0);
-  assert.equal(clock.storage.getItem(WATCHED_GAME_HOLD_KEY), null);
+  assert.equal(JSON.parse(clock.storage.getItem(WATCHED_GAME_HOLD_KEY)).mode, "watching");
 
   hold.observe(payload("final"));
   clock.advance(WATCHED_GAME_FINAL_HOLD_MS - 1);
@@ -165,6 +165,122 @@ test("a restored expired hold resumes immediately, and unavailable storage falls
   inMemory.observe({ spotlight: { ...watchedGame, state: "final" } });
   clock.advance(WATCHED_GAME_FINAL_HOLD_MS);
   assert.equal(expirations, 2);
+});
+
+test("a preview deadline survives reload and expires even without a game response", () => {
+  const clock = holdHarness(), watchedGame = { id: "123", league: "nba" };
+  let expirations = 0;
+  const options = { watchedGame, ...clock, onExpire: () => expirations++ };
+  const first = createWatchedGameHold({ ...options, previewDeadline: clock.now() + WATCHED_GAME_PREVIEW_MS });
+  first.start();
+  clock.advance(30 * 60_000);
+  first.stop();
+  const restored = createWatchedGameHold(options);
+  restored.start();
+  restored.observe({ spotlight: { ...watchedGame, state: "scheduled" } });
+  clock.advance(30 * 60_000 - 1);
+  assert.equal(expirations, 0);
+  clock.advance(1);
+  assert.equal(expirations, 1);
+  assert.equal(clock.storage.getItem(WATCHED_GAME_HOLD_KEY), null);
+});
+
+test("direct scheduled links start a preview once, ignoring stale and mismatched games", () => {
+  const clock = holdHarness(), watchedGame = { id: "123", league: "nba" };
+  let expirations = 0;
+  const hold = createWatchedGameHold({ watchedGame, ...clock, onExpire: () => expirations++ });
+  hold.start();
+  hold.observe({ spotlight: { ...watchedGame, state: "scheduled" }, stale: true });
+  hold.observe({ spotlight: { ...watchedGame, id: "456", state: "scheduled" } });
+  hold.observe({ spotlight: { ...watchedGame, league: "nfl", state: "scheduled" } });
+  assert.equal(clock.storage.getItem(WATCHED_GAME_HOLD_KEY), null);
+  hold.observe({ spotlight: { ...watchedGame, state: "scheduled" } });
+  clock.advance(30 * 60_000);
+  hold.observe({ spotlight: { ...watchedGame, state: "scheduled" } });
+  hold.observe({ spotlight: { ...watchedGame, state: "live" }, stale: true });
+  hold.observe({ spotlight: { ...watchedGame, id: "456", state: "live" } });
+  hold.observe({ spotlight: { ...watchedGame, league: "nfl", state: "live" } });
+  hold.observe({ spotlight: { ...watchedGame, state: "unknown", status: "Postponed" } });
+  clock.advance(30 * 60_000);
+  assert.equal(expirations, 1);
+});
+
+test("a confirmed start cancels the preview across reloads and later scheduled or delayed responses", () => {
+  const clock = holdHarness(), watchedGame = { id: "123", league: "nba" };
+  let expirations = 0;
+  const options = { watchedGame, ...clock, previewDeadline: clock.now() + WATCHED_GAME_PREVIEW_MS, onExpire: () => expirations++ };
+  const first = createWatchedGameHold(options);
+  first.start();
+  clock.advance(30 * 60_000);
+  first.observe({ spotlight: { ...watchedGame, state: "live" } });
+  first.stop();
+  const restored = createWatchedGameHold(options);
+  restored.start();
+  restored.observe({ spotlight: { ...watchedGame, state: "scheduled" } });
+  restored.observe({ spotlight: { ...watchedGame, state: "unknown", status: "Suspended" } });
+  clock.advance(3 * WATCHED_GAME_PREVIEW_MS);
+  assert.equal(expirations, 0);
+  restored.observe({ spotlight: { ...watchedGame, state: "final" } });
+  clock.advance(WATCHED_GAME_FINAL_HOLD_MS - 1);
+  assert.equal(expirations, 0);
+  clock.advance(1);
+  assert.equal(expirations, 1);
+});
+
+test("a final received within the preview starts the post-final hour even when live polls were missed", () => {
+  const clock = holdHarness(), watchedGame = { id: "123", league: "nfl" };
+  let expirations = 0;
+  const hold = createWatchedGameHold({ watchedGame, ...clock, previewDeadline: clock.now() + WATCHED_GAME_PREVIEW_MS,
+    onExpire: () => expirations++ });
+  hold.start();
+  clock.advance(30 * 60_000);
+  hold.observe({ spotlight: { ...watchedGame, state: "final" } });
+  clock.advance(30 * 60_000);
+  hold.observe({ spotlight: { ...watchedGame, state: "final" } });
+  assert.equal(expirations, 0);
+  clock.advance(30 * 60_000);
+  assert.equal(expirations, 1);
+});
+
+test("a late live response cannot extend a preview whose timer was throttled", () => {
+  const clock = holdHarness(), watchedGame = { id: "123", league: "nba" };
+  let expirations = 0;
+  const hold = createWatchedGameHold({ watchedGame, ...clock, previewDeadline: clock.now() + WATCHED_GAME_PREVIEW_MS,
+    onExpire: () => expirations++ });
+  hold.start();
+  clock.advance(WATCHED_GAME_PREVIEW_MS, false);
+  hold.observe({ spotlight: { ...watchedGame, state: "live" } });
+  clock.advance(0);
+  assert.equal(expirations, 1);
+});
+
+test("preview expiry works without storage and ignores invalid deadline metadata", () => {
+  const clock = holdHarness(), watchedGame = { id: "123", league: "nba" };
+  const storage = { getItem() { throw Error(); }, setItem() { throw Error(); }, removeItem() { throw Error(); } };
+  let expirations = 0;
+  const hold = createWatchedGameHold({ watchedGame, ...clock, storage, previewDeadline: clock.now() + WATCHED_GAME_PREVIEW_MS,
+    onExpire: () => expirations++ });
+  hold.start();
+  clock.advance(WATCHED_GAME_PREVIEW_MS);
+  assert.equal(expirations, 1);
+  const invalid = createWatchedGameHold({ watchedGame, ...clock, previewDeadline: NaN, onExpire: () => expirations++ });
+  invalid.start();
+  clock.advance(WATCHED_GAME_PREVIEW_MS);
+  assert.equal(expirations, 1);
+  invalid.observe({ spotlight: { ...watchedGame, state: "scheduled" } });
+  clock.advance(WATCHED_GAME_PREVIEW_MS);
+  assert.equal(expirations, 2);
+});
+
+test("legacy final deadlines still restore as final holds rather than previews", () => {
+  const clock = holdHarness(), watchedGame = { id: "123", league: "nfl" };
+  let expirations = 0;
+  clock.storage.setItem(WATCHED_GAME_HOLD_KEY, JSON.stringify({ ...watchedGame, deadline: clock.now() + 60_000 }));
+  const hold = createWatchedGameHold({ watchedGame, ...clock, onExpire: () => expirations++ });
+  hold.start();
+  hold.observe({ spotlight: { ...watchedGame, state: "live" } });
+  clock.advance(60_000);
+  assert.equal(expirations, 1);
 });
 
 test("an upcoming game becomes eligible exactly 24 hours before kickoff", () => {

@@ -22,8 +22,8 @@ test("every live takeover uses its configured duration", () => {
     "extra-point-missed": 15_000,
     "two-point-conversion": 15_000,
     punt: 15_000,
-    "basketball-score": 30_000,
-    "basketball-three-pointer": 45_000,
+    "basketball-score": 5_000,
+    "basketball-three-pointer": 5_000,
   };
   assert.deepEqual(Object.keys(expected).sort(), Object.keys(HIGHLIGHT_LABELS).sort());
   for (const [kind, duration] of Object.entries(expected)) assert.equal(highlightDuration(kind), duration, kind);

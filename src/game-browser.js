@@ -1,6 +1,6 @@
 import { normalizeGame } from "./scoreboard.js";
 import { enrichGame } from "./gamecast.js";
-import { getFieldConference } from "./espn.js";
+import { enrichScoreboardTeams } from "./espn.js";
 
 const SITE_URL = "https://site.api.espn.com/apis/site/v2/sports";
 const sportForLeague = (league) => ["nfl", "college-football"].includes(league) ? "football" : "basketball";
@@ -97,9 +97,10 @@ export function createGameBrowser({ timeZone = "America/Chicago", fetchImpl = fe
           { league, teamId: String(home.team.id) });
         if (!game) throw new Error("Game unavailable");
         const spotlight = enrichGame(game, summary);
-        spotlight.fieldConference = await getFieldConference(spotlight, { fetchImpl });
+        const season = header.season?.year ?? new Date(now()).getUTCFullYear();
+        await enrichScoreboardTeams({ league, spotlight, season }, { fetchImpl });
         return { team: spotlight.selectedTeam, league, spotlight, nextGame: null, timeZone,
-          season: header.season?.year ?? new Date(now()).getUTCFullYear(),
+          season,
           refreshedAt: new Date(now()).toISOString(), source: "ESPN game summary" };
       });
     },

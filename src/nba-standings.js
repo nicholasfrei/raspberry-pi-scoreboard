@@ -22,7 +22,9 @@ export async function getNbaConferenceStandings(season, fetchImpl = fetch) {
     if (Number(data.season?.year) !== Number(season) || !Array.isArray(data.children)) {
       throw new Error("Unexpected NBA standings season or conferences");
     }
-    const standings = new Map();
+    // An incomplete refresh must not erase a previously verified conference.
+    // Cache keys include the season, so an old season can never fill a new one.
+    const standings = new Map(previous?.standings);
     for (const conference of data.children) {
       if (conference.isConference !== true || !["Eastern Conference", "Western Conference"].includes(conference.name)) continue;
       const entries = conference.standings?.entries;

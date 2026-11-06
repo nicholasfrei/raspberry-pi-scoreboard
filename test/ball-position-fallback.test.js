@@ -20,5 +20,5 @@ test("actual timeouts and scoring plays retain their distinct labels", () => {
   assert.equal(ballPositionFallback({ state: "live", fieldContext: { lastPlayType: "Touchdown", scoring: true } }), "TOUCHDOWN · awaiting next play");
   assert.equal(ballPositionFallback({ state: "live", fieldContext: { lastPlayType: "Field Goal", scoring: true } }), "SCORING PLAY · awaiting next play");
   assert.equal(ballPositionFallback({ state: "final" }), "FINAL");
-  assert.equal(ballPositionFallback({ state: "scheduled" }), "Ball position appears during play");
+  assert.equal(ballPositionFallback({ state: "scheduled" }), "Countdown");
 });

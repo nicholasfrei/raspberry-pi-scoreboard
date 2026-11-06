@@ -16,7 +16,7 @@ function fixture(preview = null) {
   const nodes = new Map();
   function node(selector) {
     if (!nodes.has(selector)) nodes.set(selector, {
-      hidden: false, dataset: {}, style: { setProperty() {} },
+      hidden: false, dataset: {}, style: { setProperty(name, value) { this[name] = value; } },
       classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {},
       querySelector: node, replaceChildren() {},
     });
@@ -41,7 +41,7 @@ function fixture(preview = null) {
   const end = source.indexOf("\nconst elements =", begin);
   const functions = runInNewContext(`let activeHighlight = null, highlightTimer, previewPending = ${JSON.stringify(preview)};
     ${source.slice(begin, end)}; ({ updateHighlights, showHighlight, hideHighlight })`, {
-    document: { querySelector: node }, setTimeout: (fn) => { timers.set(++timerId, fn); return timerId; },
+    document: { querySelector: node }, setTimeout: (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; },
     clearTimeout: (id) => timers.delete(id), setTeamLogo() {}, renderTouchdownCelebration() {},
     highlightDetail, highlightDuration, HIGHLIGHT_LABELS, highlightTracker: createHighlightTracker(),
     basketballShot, basketballShotGeometry: geometry,
@@ -88,6 +88,22 @@ test("only new tracker events start shots; polls and score amendments do not rep
   assert.equal(v.starts(), 2);
   assert.equal(v.svg.children.length, 0);
   assert.equal(v.frames.size, 0);
+});
+
+test("live basketball scoring highlights clear after five seconds, including three-pointers", () => {
+  for (const kind of ["basketball-score", "basketball-three-pointer"]) {
+    const v = fixture();
+    const baseline = game();
+    v.updateHighlights({ spotlight: baseline });
+    v.updateHighlights({ spotlight: withEvent(baseline, "score", kind) });
+    const [timer] = v.timers.values();
+    assert.equal(timer.ms, 5_000, kind);
+    assert.equal(v.node("#highlight").style["--event-duration"], "5000ms");
+    timer.fn();
+    assert.equal(v.node("#highlight").hidden, true);
+    assert.equal(v.svg.children.length, 0);
+    assert.equal(v.frames.size, 0);
+  }
 });
 
 test("stale, unavailable, feed loss, correction, final, game and league switches clean up without replay", () => {
