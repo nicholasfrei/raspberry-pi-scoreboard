@@ -5,7 +5,10 @@
 ## What the app uses
 
 Football Scoreboard uses ESPN's publicly reachable, **unofficial** JSON endpoints
-for NFL and NCAA schedules, team metadata, game summaries, and matchup details.
+for NFL and NCAA football schedules, team metadata, game summaries, and matchup
+details. The backend also normalizes NBA and men's college basketball schedules,
+team metadata, summaries, play-by-play, and leaders for explicitly configured
+favorites.
 No API key is required. Endpoint paths follow this pattern:
 
 ```text
@@ -22,6 +25,19 @@ guarantee, or verified live-latency guarantee for this project. The app's
 10-second pregame/live (five-minute otherwise) browser polling interval is not a
 provider freshness or access guarantee.
 
+Basketball uses the corresponding first-party paths:
+
+```text
+https://site.api.espn.com/apis/site/v2/sports/basketball/{nba|mens-college-basketball}/teams/{teamId}
+https://site.api.espn.com/apis/site/v2/sports/basketball/{nba|mens-college-basketball}/teams/{teamId}/schedule
+https://site.api.espn.com/apis/site/v2/sports/basketball/{nba|mens-college-basketball}/summary?event={eventId}
+```
+
+Basketball summaries use a flat `plays` array (rather than football's drives)
+and report points, assists, and rebounds leaders. The adapter orders events by
+period and sequence, preserves score snapshots and participant IDs, and does
+not infer football-style possessions or court coordinates.
+
 ### FBS yard-line aliases
 
 `public/fbs-yardline-aliases.js` records a 2026 ESPN game ID, header
@@ -33,19 +49,6 @@ participants in the current matchup, and rejects labels shared by both teams.
 To check the 138 representative observations against ESPN's live summaries,
 run `node scripts/audit-fbs-yardline-aliases.js` (90 event requests). The
 ordinary test suite uses the recorded evidence and does not make API requests.
-
-## Access and reuse limitations
-
-**A publicly reachable endpoint is not an open-data license.** The original
-research below did not establish an openly licensed, supported API for this
-custom display. ESPN's linked terms restrict automated access; personal or
-noncommercial intent does not itself establish permission. Obtain appropriate
-permission or choose an explicitly licensed feed before ongoing custom use.
-For ordinary personal viewing, use the provider's own public interface. [3][7][8]
-
-Team artwork also has separate ownership and reuse considerations; see
-[branding sources](branding.md). This project is not endorsed by the providers
-or teams it displays.
 
 ## Background: ESPN and StatBroadcast research
 
@@ -69,17 +72,151 @@ working media/event staff and “not meant to be shared with the public viewing
 audience”; some require a passcode from on-site media relations. StatBroadcast
 requires written consent for custom clients. It is not integrated into this app. [1][2][3]
 
-## Comparison
-
-| Question | StatBroadcast / StatMonitr | ESPN college-football summary / Gamecast |
-| --- | --- | --- |
-| Public API access | No self-service public developer API documentation or general-purpose API license located in the reviewed first-party pages. The product advertises third-party partner distribution and scoreboard outputs; those are integration offerings, not permission to scrape. [2][3] | Schedule and summary JSON were fetched locally with `curl`, without credentials/API key. No current first-party support contract, schema guarantee, or rate-limit allowance was established for these endpoints. [4][5] |
-| Play-by-play | Official football demo showed recent plays with down/distance, drive start/end positions, and drive statistics. This verifies viewer features, not a reusable API schema. [6] | Verified `drives.previous[].plays[]`, including play text, quarter, clock, scores, start/end state, penalties, and turnovers; `scoringPlays[]` is a separate scoring-only list. [5] |
-| Field graphic inputs | Demo includes locations such as `UND25` and `UND40`; a supported numeric field-position API was not verified. [6] | Plays expose `start`/`end` objects containing `down`, `distance`, `yardLine`, `yardsToEndzone`, `possessionText`, and `team.id`. These support a schematic ball marker and first-down line when valid. [5] |
-| Access terms | Terms updated September 24, 2026 limit ordinary personal use to the standard interface; automated collection, caching/harvesting, custom/API clients, and embedding require consent as specified. Personal/noncommercial intent is not an exemption for custom clients. [3] | ESPN's Play-by-Play footer links Disney terms. Section 2.A grants limited personal/noncommercial use; §2.B.x prohibits automated access/monitoring/copying/extraction without express written permission. No endpoint-specific exception was established. [7][8] |
-| Freshness | Product page states public StatBroadcast Live feeds have an intentional **5–10 second delay**, distinguishing media feeds. This is the provider's stated intentional delay, not measured total delivery latency or a guarantee. Terms disclaim timely/uninterrupted service. [2][3] | No verified public end-to-end latency guarantee or polling allowance for the tested endpoints. A completed game response cannot establish live freshness. [5][7] |
 
 ## Reproducible ESPN evidence
+
+### Bundled basketball regression catalog (November 6, 2026)
+
+Following the explicit fixture-catalog request, **50 NBA and 50 NCAAM completed
+summaries** were downloaded afresh and added to the existing gzip catalog and
+shared manifest under `test/fixtures/games/`. This supersedes the earlier
+external-only/synthetic-only collection status below, without changing the
+external research script or its output rules. The ordinary tests remain offline.
+
+The new snapshots preserve **48,028 plays** and every other returned field.
+NBA starts span October 22, 2025–February 6, 2026 (49 Lakers games), plus
+Orlando–Phoenix on November 6, 2026 UTC. NCAAM starts cover February 1–5 and
+November 1–6, 2026 UTC. These are discontinuous sample windows, not complete
+slates. Source summary URLs, capture times and SHA-256 hashes are in the
+manifest; all 130 existing football entries and all 131 football gzip files
+were verified unchanged against the pre-capture baseline.
+
+Candidate NBA summary `401810234` returned HTTP 200 but disagreed internally:
+header 143–135, end-game play 141–135. It was excluded, not corrected. A fresh
+HTTP 200 fetch of the public Lakers `teams/13/schedule?season=2026` supplied
+replacement `401810595`; all 100 accepted summaries passed full-play, period,
+team, final-score and integrity checks. No API/network block prevented the
+completed capture; no proxy, credentials or alternate/private endpoints were
+used. Public access is not a redistribution license or permission from ESPN.
+
+See the [fixture catalog README](../test/fixtures/games/README.md#100-basketball-games-captured-november-6-2026)
+for counts, paths, selection bias, adapter/play-data limitations, offline
+validation and the append-only capture command.
+
+### Basketball probe and collection status (November 5–6, 2026)
+
+The following describes the earlier external research capture, not the newly
+bundled catalog above. Its ID list is the starting index for the bundled sample,
+except for the excluded/replaced NBA game documented above.
+
+Earlier shape probes observed NBA game `401909936` (160 plays; live at the time,
+not completed) and men's-college game `401906770` (Florida 88–57 Jacksonville;
+437 plays across both halves). Both were later re-fetched as completed summaries
+and are included in their league's 50-feed capture, but neither is one of the ten
+deep-inspection samples below.
+
+The initial broad query form `dates=20261020-20261105&limit=1000` returned HTTP
+400 for both leagues. A single-day men's-college scoreboard request with
+`dates=20261104&limit=10` returned HTTP 200 and 10 events. An NBA scoreboard
+request with a date filter returned HTTP 403, but this was specific to that
+query: the ordinary NBA scoreboard (`?limit=10`) returned HTTP 200, and the
+public team schedule already used by this app,
+`/basketball/nba/teams/13/schedule?season=2026`, returned HTTP 200 with 82 Lakers
+events. The collection used that schedule only as an ID index, then retrieved
+each game through the regular public summary endpoint. No proxy, credentials,
+private endpoint, or access-control workaround was used.
+
+Collection completed in five batches of 10 unique game IDs per league, with
+one-second pacing and SHA-256 verification. The men's-college feeds were
+discovered from one-day scoreboards across **October 1–November 5, 2026** and
+**February 1–10, 2026**. NBA IDs came from the Lakers' season schedule
+(`teamId=13`, `season=2026`). All **100/100 full game summaries**—50 per league—
+including complete play-by-play were saved outside the repository. Previously
+observed probes `401906770` and `401909936` were fetched again and included as
+the tenth game in their first batches. Every captured summary passed SHA-256
+verification.
+
+The completed-game audit inspected **10/10 games**, five per league:
+
+| League | Game ID | Matchup | Plays | Periods |
+| --- | --- | --- | ---: | --- |
+| NCAAM | `401808208` | Alabama at Florida | 545 | 2 halves |
+| NCAAM | `401825486` | Purdue at Maryland | 434 | 2 halves |
+| NCAAM | `401827659` | Iowa State at Kansas State | 425 | 2 halves |
+| NCAAM | `401825487` | Illinois at Nebraska | 410 | 2 halves |
+| NCAAM | `401820714` | Syracuse at North Carolina | 477 | 2 halves |
+| NBA | `401809244` | Golden State at LA Lakers | 477 | 4 quarters |
+| NBA | `401809951` | Minnesota at LA Lakers | 462 | 4 quarters |
+| NBA | `401809968` | LA Lakers at Sacramento | 513 | 4 quarters |
+| NBA | `401809977` | Portland at LA Lakers | 518 | 4 quarters |
+| NBA | `401809991` | LA Lakers at Minnesota | 466 | 4 quarters |
+
+Across the ten inspected games, the deterministic audit counted 422 fouls,
+1,465 field-goal events (including 578 three-point attempts), 459 free throws,
+427 assist descriptions, 864 rebounds, and 1,054 score transitions. All audited
+games had the expected halves or quarters. The audit flagged 527 sequence
+regressions/reuses or explicit review/correction markers; ordering by period and
+sequence moved 610 play positions relative to provider response order. Per-game
+counts and moved-play IDs are in the external manifest. Feed-specific findings:
+
+- Free throws use compact event types such as `MadeFreeThrow`; the description
+  distinguishes makes from misses. Missed free throws still carry `scoreValue: 1`.
+- `scoreValue: 3` and `pointsAttempted: 3` can describe a missed three; use
+  `scoringPlay` and score deltas, not positive `scoreValue` alone, to identify a
+  score. Three-point text includes forms such as “three point jumper.”
+- `Block Shot` is a separate defensive-stat event, not another field-goal
+  attempt; it is excluded from field-goal classification and counts.
+- Assist text appears as “(Player Name assists)” and participant objects may
+  contain athlete IDs without display names. The inspected examples did not
+  include overtime, so overtime ordering remains covered by synthetic tests.
+
+The research runner makes one-day scoreboard requests with `limit=10` for
+NCAAM, discovers NBA IDs from a selected team's season schedule, fetches and
+verifies summaries in batches of 10, checkpoints the external manifest between
+batches, hashes raw files, and audits five complete games per league. HTTP
+403/429 still stops that source and is recorded. Repeat the completed collection
+with the same external output directory:
+
+```sh
+OUT=/absolute/path/outside/the/repository/ncaam-batches
+node scripts/capture-basketball-research.js --allow-network \
+  --start 20261001 --end 20261105 --output "$OUT" --league mens-college-basketball
+node scripts/capture-basketball-research.js --allow-network \
+  --start 20260201 --end 20260210 --output "$OUT" --league mens-college-basketball
+node scripts/capture-basketball-research.js --allow-network \
+  --start 20260201 --end 20260210 --output "$OUT" --league nba \
+  --nba-team-id 13 --nba-season 2026
+```
+
+The output manifest combines the two leagues and resumes valid, hash-checked
+captures. The NBA command uses the existing public schedule path; its date range
+is retained for a uniform CLI but does not control NBA ID discovery. The
+`--allow-network` flag is an explicit operator confirmation, **not a grant of
+ESPN permission**. Raw summaries are copyrighted provider data; keep them
+private and outside the repository unless separate permission and fixture
+conventions allow otherwise. At that research stage, checked-in basketball
+tests were synthetic and made no network requests; the later bundled catalog
+adds real-game coverage without enabling network access in tests.
+
+The 50 men's-college IDs, grouped by verified batch, are:
+
+```text
+NCAAM batch 1: 401906770, 401920982, 401920409, 401906769, 401909562, 401920679, 401924856, 401913525, 401906863, 401911390
+NCAAM batch 2: 401918947, 401925811, 401909738, 401906848, 401921801, 401906757, 401920422, 401929372, 401920232, 401902276
+NCAAM batch 3: 401920191, 401920410, 401922290, 401926142, 401928853, 401929450, 401927361, 401929438, 401909726, 401906864
+NCAAM batch 4: 401909563, 401925754, 401913526, 401808208, 401825486, 401827659, 401825487, 401820714, 401820817, 401814556
+NCAAM batch 5: 401808218, 401820715, 401822927, 401822928, 401820716, 401828407, 401820718, 401825493, 401827661, 401825492
+```
+
+The 50 NBA IDs, grouped by verified batch, are:
+
+```text
+NBA batch 1: 401909936, 401809244, 401809951, 401809968, 401809977, 401809991, 401809506, 401810010, 401810018, 401810034
+NBA batch 2: 401810040, 401810053, 401810077, 401809787, 401810086, 401810108, 401810137, 401809801, 401809820, 401810163
+NBA batch 3: 401810172, 401810191, 401810193, 401810217, 401809836, 401839699, 401810234, 401810250, 401810273, 401809241
+NBA batch 4: 401810301, 401810315, 401810340, 401810356, 401810369, 401810378, 401810396, 401810417, 401810424, 401810441
+NBA batch 5: 401810456, 401810462, 401810472, 401810488, 401810503, 401810516, 401810526, 401810543, 401810563, 401810574
+```
 
 The [2026 Arkansas schedule][4] identified **401856726**, Arkansas at Vanderbilt on October 17, as the latest completed game at research time. Its [summary][5] reports Arkansas 31–21 Vanderbilt. This is a historical sample, not the current matchup; use schedule-discovered event IDs when inspecting other games.
 

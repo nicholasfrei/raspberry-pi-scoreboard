@@ -48,6 +48,12 @@ test("rapid refresh starts five minutes before kickoff, including a next game be
   assert.equal(nextRefreshDelay(payload(), kickoff - 86_401_000), 1000, "wake at the 24-hour display boundary");
 });
 
+test("favorite game countdown boundaries wake the existing refresh loop without rapid polling", () => {
+  const favorite = { state: "scheduled", kickoffAt: new Date(kickoff).toISOString() };
+  assert.equal(nextRefreshDelay({ ...payload(null, null), favoriteGames: [favorite] }, kickoff - 86_401_000), 1000);
+  assert.equal(nextRefreshDelay({ ...payload(null, null), favoriteGames: [favorite] }, kickoff - 300_000), 300_000);
+});
+
 test("all live periods and temporary delays stay fast; finals, canceled games and TBD stay normal", () => {
   for (const period of [1, 2, 3, 4, 5, 6, 8]) {
     assert.equal(nextRefreshDelay(payload({ ...game, state: "live", period }), kickoff + 24 * 3_600_000), 10_000);

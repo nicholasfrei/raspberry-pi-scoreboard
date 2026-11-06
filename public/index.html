@@ -211,6 +211,83 @@
               <path d="M-10 220h20 M-5 215v10 M0 215v10 M5 215v10" stroke="white" stroke-width="2" />
             </g>
           </svg>
+          <svg class="basketball-court" viewBox="0 0 1000 440" role="img" aria-label="Illustration of a basketball court">
+            <defs>
+              <linearGradient id="court-wood" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#c58b50" />
+                <stop offset="1" stop-color="#a96937" />
+              </linearGradient>
+              <pattern id="court-planks" width="100" height="440" patternUnits="userSpaceOnUse">
+                <path d="M0 0v440 M50 0v440" stroke="#472b1d" stroke-opacity=".08" stroke-width="2" />
+              </pattern>
+            </defs>
+            <!-- 8.32 units/ft; the 94 x 50 ft rectangle is measured to the
+                 inside edges of the boundary lines. All court lines are 2 in
+                 (1.3867 units); SVG paths run through their stroke centers. -->
+            <rect x="108.96" y="12" width="782.08" height="416" fill="url(#court-wood)" />
+            <rect x="108.96" y="12" width="782.08" height="416" fill="url(#court-planks)" />
+            <image id="court-logo" x="445" y="165" width="110" height="110" preserveAspectRatio="xMidYMid meet" opacity=".48" />
+            <text id="court-logo-fallback" x="500" y="231" fill="#fff1d3" text-anchor="middle" font-size="26" font-weight="700"></text>
+            <rect x="108.2667" y="11.3067" width="783.4666" height="417.3866" fill="none" stroke="#f5e6c8" stroke-width="1.3867" />
+            <g fill="none" stroke="#fff1d3" stroke-width="1.3867" opacity=".9">
+              <path d="M500 12v416" />
+              <circle cx="500" cy="220" r="49.2267" />
+              <!-- Basket centers are 5 ft 3 in from the baselines. The arc
+                   endpoints are the intersections with the corner lines.
+                   Three-point radii, lane widths and the 19 ft free-throw
+                   distance are to the outside painted edges. -->
+              <g id="court-left-end">
+                <g class="court-nba-lines">
+                  <path d="M108.96 37.6533H226.9497 A196.9067 196.9067 0 0 1 226.9497 402.3467H108.96" />
+                  <path d="M108.96 154.1333H266.3467V285.8667H108.96" />
+                  <!-- NBA sideline hash marks: 28 ft from the baseline,
+                       extending 3 ft into the playing court. -->
+                  <path class="court-nba-sideline-hashes" d="M341.92 12V36.96 M341.92 428V403.04" />
+                  <!-- NBA: 2 x 6 in marks; the neutral zone is bounded by
+                       two marks at 7 and 8 ft, followed by marks at 11 and
+                       14 ft, following the baseline-side dimension chain.
+                       The diagram's separate 4 ft 6 in dimension to the
+                       free-throw line does not reconcile with that chain.
+                       See the NBA court diagram, rulebook p. 8. -->
+                  <g class="court-nba-lane-marks" fill="#472b1d" stroke="none">
+                    <rect x="166.5067" y="149.28" width="1.3867" height="4.16" />
+                    <rect x="174.8267" y="149.28" width="1.3867" height="4.16" />
+                    <rect x="199.7867" y="149.28" width="1.3867" height="4.16" />
+                    <rect x="224.7467" y="149.28" width="1.3867" height="4.16" />
+                    <rect x="166.5067" y="286.56" width="1.3867" height="4.16" />
+                    <rect x="174.8267" y="286.56" width="1.3867" height="4.16" />
+                    <rect x="199.7867" y="286.56" width="1.3867" height="4.16" />
+                    <rect x="224.7467" y="286.56" width="1.3867" height="4.16" />
+                  </g>
+                </g>
+                <g class="court-college-lines">
+                  <path d="M108.96 40.5133H191.0953 A183.56 183.56 0 0 1 191.0953 399.4867H108.96" />
+                  <path d="M108.96 170.7733H266.3467V269.2267H108.96" />
+                  <!-- NCAA 2026-27 diagram: 12 x 8 in neutral blocks at
+                       7-8 ft and 2 x 8 in marks at 11, 14 and 17 ft. -->
+                  <g class="court-college-lane-marks" fill="#472b1d" stroke="none">
+                    <rect x="167.2" y="164.5333" width="8.32" height="5.5467" />
+                    <rect x="199.7867" y="164.5333" width="1.3867" height="5.5467" />
+                    <rect x="224.7467" y="164.5333" width="1.3867" height="5.5467" />
+                    <rect x="249.7067" y="164.5333" width="1.3867" height="5.5467" />
+                    <rect x="167.2" y="269.92" width="8.32" height="5.5467" />
+                    <rect x="199.7867" y="269.92" width="1.3867" height="5.5467" />
+                    <rect x="224.7467" y="269.92" width="1.3867" height="5.5467" />
+                    <rect x="249.7067" y="269.92" width="1.3867" height="5.5467" />
+                  </g>
+                </g>
+                <!-- Six-foot free-throw radius is measured to the outside;
+                     the restricted-area four-foot radius is to the inside,
+                     with straight extensions back to the backboard face. -->
+                <path d="M266.3467 170.7733 A49.2267 49.2267 0 0 1 266.3467 269.2267" />
+                <path d="M142.24 186.0267H152.64 A33.9733 33.9733 0 0 1 152.64 253.9733H142.24" />
+                <path d="M142.24 195.04v49.92" />
+                <circle cx="152.64" cy="220" r="6.93335" />
+              </g>
+              <use href="#court-left-end" transform="translate(1000 0) scale(-1 1)" />
+            </g>
+            <circle id="court-play-marker" cx="500" cy="220" r="9" fill="#fff" stroke="#16212a" stroke-width="3" visibility="hidden" />
+          </svg>
           </div>
         </section>
 
@@ -221,6 +298,9 @@
           </div>
           <strong id="drive-title" class="drive-title" hidden></strong>
           <p id="drive-summary" class="drive-summary"></p>
+          <div id="favorite-upcoming" class="drive-content" hidden>
+            <ol id="favorite-upcoming-list" aria-label="Favorites sorted by next game"></ol>
+          </div>
           <div id="drive-content" class="drive-content">
             <ol id="recent-plays"><li>Waiting for game details…</li></ol>
             <section id="drive-history" class="drive-history" aria-label="Recent drives" hidden>
@@ -258,13 +338,15 @@
     </div>
     <dialog id="team-search" class="team-search" aria-labelledby="team-search-title">
       <div class="team-search-heading"><h2 id="team-search-title">Find your teams</h2><button id="team-search-close" type="button" aria-label="Close team search">×</button></div>
-      <p>Add NFL and NCAAF teams to your favorites on this device.</p>
+      <p>Add NFL, college football, NBA, and men's college basketball teams to your favorites on this device.</p>
       <label class="team-search-label" for="team-search-input" hidden>Team name</label>
       <input id="team-search-input" type="search" placeholder="Search teams…" autocomplete="off" hidden />
       <div class="team-search-leagues" role="group" aria-label="Choose league or division">
         <button type="button" data-league="nfl" aria-pressed="true">NFL</button>
-        <button type="button" data-league="fbs" aria-pressed="false">NCAAF FBS</button>
-        <button type="button" data-league="fcs" aria-pressed="false">NCAAF FCS</button>
+        <button type="button" data-league="fbs" aria-pressed="false">NCAAF · FBS</button>
+        <button type="button" data-league="fcs" aria-pressed="false">NCAAF · FCS</button>
+        <button type="button" data-league="nba" aria-pressed="false">NBA</button>
+        <button type="button" data-league="ncaam" aria-pressed="false">NCAAM · FBS</button>
       </div>
       <p id="team-search-status" role="status"></p>
       <div id="team-search-results" class="team-search-results"></div>

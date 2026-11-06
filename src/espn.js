@@ -4,8 +4,11 @@ import { teamBrand } from "./branding.js";
 import { teamStats } from "./team-stats.js";
 import { DEFAULT_CONFIG } from "./config.js";
 import { getNflDivisionStandings } from "./nfl-standings.js";
+import { getNbaConferenceStandings } from "./nba-standings.js";
 
-const BASE_URL = "https://site.api.espn.com/apis/site/v2/sports/football";
+const SITE_URL = "https://site.api.espn.com/apis/site/v2/sports";
+export const espnSport = (league) => league === "nfl" || league === "college-football" ? "football" : "basketball";
+export const espnLeagueUrl = (league) => `${SITE_URL}/${espnSport(league)}/${league}`;
 const REQUEST_TIMEOUT_MS = 10_000;
 const TEAM_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // NFL team metadata includes current division standings, which change on game day.
@@ -13,10 +16,11 @@ const NFL_TEAM_CACHE_TTL_MS = 60_000;
 // Separate caches for injected fetch implementations keep tests isolated.
 const teamCaches = new WeakMap();
 const conferenceCaches = new WeakMap();
+const conferenceMembershipCaches = new WeakMap();
 
 /** Lightweight metadata lookup for favorite buttons; does not load game feeds. */
 export async function getTeamChoice(config, { fetchImpl = fetch } = {}) {
-  const response = await fetchImpl(`${BASE_URL}/${config.league}/teams/${config.teamKey}`, {
+  const response = await fetchImpl(`${espnLeagueUrl(config.league)}/teams/${config.teamKey}`, {
     signal: AbortSignal.timeout(3_000),
   });
   if (!response.ok) throw new Error(`Team metadata HTTP ${response.status}`);
@@ -43,11 +47,14 @@ async function getConference(id, league, fetchImpl) {
     // Core groups usually omit artwork; ESPN's conference CDN uses the same ID.
     // Independents are grouped for standings but have no conference to paint.
     const independent = group.abbreviation?.toLowerCase() === "ind" || /independent/i.test(group.name ?? "");
+    const providerLogos = (Array.isArray(group.logos) ? group.logos : group.logos ? [group.logos] : [])
+      .map((logo) => typeof logo === "string" ? logo : logo?.href);
     const logos = league === "college-football" && !independent ? [...new Set([
-      ...(group.logos ?? []).map((logo) => logo.href).filter(Boolean),
+      ...providerLogos,
+      typeof group.logo === "string" ? group.logo : group.logo?.href,
       `https://a.espncdn.com/i/teamlogos/ncaa_conf/500/${id}.png`,
       `https://a.espncdn.com/i/teamlogos/ncaa_conf/500-dark/${id}.png`,
-    ])] : [];
+    ].filter((logo) => typeof logo === "string" && logo.length))] : [];
     const conference = { id, name, logos };
     cache.set(key, { conference, expiresAt: Date.now() + TEAM_CACHE_TTL_MS });
     return conference;
@@ -55,6 +62,38 @@ async function getConference(id, league, fetchImpl) {
     const conference = previous?.conference ?? null;
     cache.set(key, { conference, expiresAt: Date.now() + 60_000 });
     return conference;
+  }
+}
+
+// The lightweight teams/{id} endpoint can identify a team's level (for
+// example, FBS) rather than its current conference. The schedule endpoint's
+// top-level team metadata carries the current conference group.
+async function getCurrentConferenceGroup(id, league, fetchImpl) {
+  if (league !== "college-football" || !/^\d+$/.test(id ?? "")) return null;
+  let cache = conferenceMembershipCaches.get(fetchImpl);
+  if (!cache) conferenceMembershipCaches.set(fetchImpl, cache = new Map());
+  const key = `${league}:${id}`;
+  const previous = cache.get(key);
+  if (previous && previous.expiresAt > Date.now()) return previous.group;
+  try {
+    const response = await fetchImpl(`${espnLeagueUrl(league)}/teams/${id}/schedule`, {
+      headers: { "user-agent": "FootballScoreboard/0.3 (personal display)" },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) throw new Error(`Team schedule HTTP ${response.status}`);
+    const { team } = await response.json();
+    if (String(team?.id) !== id) throw new Error("Mismatched team schedule metadata");
+    const groups = team.groups;
+    // The group response below performs the definitive isConference check;
+    // team metadata can omit that flag even when its ID is a conference.
+    const group = groups?.isConference === false ? groups.parent : groups;
+    if (!/^\d+$/.test(String(group?.id ?? ""))) throw new Error("Current conference metadata unavailable");
+    cache.set(key, { group, expiresAt: Date.now() + TEAM_CACHE_TTL_MS });
+    return group;
+  } catch {
+    const group = previous?.group ?? null;
+    cache.set(key, { group, expiresAt: Date.now() + 60_000 });
+    return group;
   }
 }
 
@@ -66,7 +105,7 @@ async function getTeam(id, league, fetchImpl) {
   const previous = cache.get(key);
   if (previous && previous.expiresAt > Date.now()) return previous.team;
   try {
-    const response = await fetchImpl(`${BASE_URL}/${league}/teams/${id}`, {
+    const response = await fetchImpl(`${espnLeagueUrl(league)}/teams/${id}`, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) throw new Error(`Team metadata HTTP ${response.status}`);
@@ -92,7 +131,10 @@ export async function getFieldConference(game, { fetchImpl = fetch } = {}) {
   // Never guess current membership from an old game's conference or a team map.
   if (!metadata) return null;
   const { conferenceId } = teamStats({ team: metadata }, game.league);
-  return conferenceId ? getConference(conferenceId, game.league, fetchImpl) : null;
+  const conference = conferenceId ? await getConference(conferenceId, game.league, fetchImpl) : null;
+  if (conference) return conference;
+  const currentGroup = await getCurrentConferenceGroup(home?.id, game.league, fetchImpl);
+  return currentGroup ? getConference(String(currentGroup.id), game.league, fetchImpl) : null;
 }
 
 function applyTeamMetadata(team, metadata, state, league) {
@@ -106,6 +148,7 @@ function applyTeamMetadata(team, metadata, state, league) {
     conferenceId: team.conferenceId ?? stats.conferenceId,
     conferenceName: team.conferenceName ?? stats.conferenceName,
     divisionStanding: stats.divisionStanding ?? team.divisionStanding,
+    conferenceStanding: team.conferenceStanding ?? null,
     record: {
       // A current team record is not a historical game's record.
       overall: team.record.overall ?? (state === "final" ? null : stats.record.overall),
@@ -121,8 +164,14 @@ function applyTeamMetadata(team, metadata, state, league) {
 
 export async function getScoreboard({ config = DEFAULT_CONFIG, now = new Date(), fetchImpl = fetch } = {}) {
   const { league, teamKey } = config;
-  const season = now.getUTCFullYear() - (now.getUTCMonth() < 7 ? 1 : 0);
-  const url = `${BASE_URL}/${league}/teams/${teamKey}/schedule?season=${season}`;
+  const seasonStartMonth = league === "nba" ? 9
+    : league === "mens-college-basketball" ? 10 : 7;
+  // Basketball season IDs use the year the season ends (e.g. 2026-27 is
+  // season=2027), unlike the calendar-year season IDs used by football.
+  const season = league === "nba" || league === "mens-college-basketball"
+    ? now.getUTCFullYear() + (now.getUTCMonth() >= seasonStartMonth ? 1 : 0)
+    : now.getUTCFullYear() - (now.getUTCMonth() < 7 ? 1 : 0);
+  const url = `${espnLeagueUrl(league)}/teams/${teamKey}/schedule?season=${season}`;
   const response = await fetchImpl(url, {
     headers: { "user-agent": "FootballScoreboard/0.3 (personal display)" },
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -150,7 +199,7 @@ export async function getScoreboard({ config = DEFAULT_CONFIG, now = new Date(),
     const game = scoreboard[key];
     if (!game) return;
     try {
-      const summaryResponse = await fetchImpl(`${BASE_URL}/${league}/summary?event=${game.id}`, {
+      const summaryResponse = await fetchImpl(`${espnLeagueUrl(league)}/summary?event=${game.id}`, {
         headers: { "user-agent": "FootballScoreboard/0.3 (personal display)" },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
@@ -168,7 +217,8 @@ export async function getScoreboard({ config = DEFAULT_CONFIG, now = new Date(),
   }
   const teams = [scoreboard.spotlight, scoreboard.nextGame].filter(Boolean)
     .flatMap((game) => [game.selectedTeam, game.opponent]);
-  const conferenceIds = [...new Set(teams.filter((team) => !team.conferenceName && team.conferenceId).map((team) => team.conferenceId))];
+  const conferenceIds = league !== "nba" && league !== "mens-college-basketball"
+    ? [...new Set(teams.filter((team) => !team.conferenceName && team.conferenceId).map((team) => team.conferenceId))] : [];
   const conferences = new Map(await Promise.all(conferenceIds.map(async (id) => [id, await getConference(id, league, fetchImpl)])));
   for (const team of teams) team.conferenceName ??= conferences.get(team.conferenceId)?.name ?? null;
   await Promise.all([scoreboard.spotlight, scoreboard.nextGame].filter(Boolean).map(async (game) => {
@@ -177,6 +227,10 @@ export async function getScoreboard({ config = DEFAULT_CONFIG, now = new Date(),
   if (league === "nfl" && teams.some((team) => !team.divisionStanding)) {
     const standings = await getNflDivisionStandings(scoreboard.season, fetchImpl);
     for (const team of teams) team.divisionStanding ??= standings.get(team.id) ?? null;
+  }
+  if (league === "nba" && teams.some((team) => !team.conferenceStanding)) {
+    const standings = await getNbaConferenceStandings(scoreboard.season, fetchImpl);
+    for (const team of teams) team.conferenceStanding ??= standings.get(team.id) ?? null;
   }
   const selectedMetadata = metadata.get(teamId);
   if (selectedMetadata) {

@@ -12,6 +12,12 @@ test("NFL records show division standing instead of conference record, including
   assert.equal(teamRecordLabel({ record: { overall: "3-2-1" }, divisionStanding: "Tied for 1st in AFC North" }, "nfl"), "3-2-1 · Tied for 1st in AFC North");
 });
 
+test("NBA records show the conference place instead of an unreliable conference W-L record", () => {
+  assert.equal(teamRecordLabel({ record: { overall: "6-2", conference: "0-0" },
+    conferenceStanding: "5th in Western Conference" }, "nba"), "6-2 · 5th in Western Conference");
+  assert.equal(teamRecordLabel({ record: { overall: "6-2", conference: "0-0" } }, "nba"), "6-2");
+});
+
 test("unavailable records, conferences, and standings are not invented", () => {
   assert.equal(teamRecordLabel({}, "nfl"), "Record unavailable");
   assert.equal(teamRecordLabel({ record: { overall: "2-4" } }, "nfl"), "2-4");

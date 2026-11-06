@@ -4,26 +4,53 @@ import { readFile } from "node:fs/promises";
 import { createTeamDirectory } from "../src/team-directory.js";
 import { createTeamSelection } from "../src/team-selection.js";
 import { parseConfig } from "../src/config.js";
-import { bindFavoriteHold, filterTeams, restoreFavorites, renderTeamPicker, renderFavoriteToggle } from "../public/team-picker.js";
+import { bindFavoriteHold, filterTeams, restoreFavorites, renderTeamPicker, renderFavoriteToggle, teamSearchTabs } from "../public/team-picker.js";
 
 const payload = (teams) => ({ sports: [{ leagues: [{ season: { year: 2026 }, teams: teams.map((team) => ({ team })) }] }] });
 const nfl = { id: "6", abbreviation: "DAL", displayName: "Dallas Cowboys", name: "Cowboys", logos: [{ href: "https://example.com/dal.png" }] };
 const college = { id: "251", abbreviation: "TEX", displayName: "Texas Longhorns", name: "Longhorns" };
 
-test("team picker has three divisions and hides the search field", async () => {
+test("team picker exposes football and basketball search tabs and hides the search field", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
   assert.match(html, /role="group" aria-label="Choose league or division"/);
   assert.match(html, /data-league="nfl" aria-pressed="true">NFL/);
-  assert.match(html, /data-league="fbs" aria-pressed="false">NCAAF FBS/);
-  assert.match(html, /data-league="fcs" aria-pressed="false">NCAAF FCS/);
+  assert.match(html, /data-league="fbs" aria-pressed="false">NCAAF · FBS/);
+  assert.match(html, /data-league="fcs" aria-pressed="false">NCAAF · FCS/);
+  assert.match(html, /data-league="nba" aria-pressed="false">NBA/);
+  assert.match(html, /data-league="ncaam" aria-pressed="false">NCAAM · FBS/);
   assert.match(html, /<label class="team-search-label"[^>]*hidden>/);
   assert.match(html, /<input id="team-search-input"[^>]*hidden/);
   assert.doesNotMatch(html, /<select id="team-search-league"/);
   const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
   assert.match(css, /\.team-search-label\[hidden\], \.team-search input\[hidden\]\s*\{ display: none; \}/);
+  assert.match(css, /\.team-search-leagues\s*\{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
+  assert.deepEqual(Object.keys(teamSearchTabs), ["nfl", "fbs", "fcs", "nba", "ncaam"]);
+  assert.deepEqual(teamSearchTabs.nba, { label: "NBA", query: "league=nba" });
+  assert.deepEqual(teamSearchTabs.ncaam, { label: "NCAAM · FBS", query: "league=mens-college-basketball&division=fbs" });
 });
 
 const refs = (...ids) => ({ count: ids.length, items: ids.map((id) => ({ $ref: `http://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/2026/teams/${id}?lang=en` })) });
+
+test("NBA and NCAAM teams load through their searchable tabs and remain resolvable", async () => {
+  const calls = [];
+  const nba = { id: "13", abbreviation: "LAL", displayName: "Los Angeles Lakers", name: "Lakers" };
+  const fcs = { id: "2000", displayName: "FCS School", name: "Wildcats" };
+  const directory = createTeamDirectory({ fetchImpl: async (url) => {
+    calls.push(url);
+    if (url.includes("/groups/80/")) return { ok: true, json: async () => refs("251") };
+    const entries = url.includes("/nba/") ? [nba] : [college, fcs];
+    return { ok: true, json: async () => payload(entries) };
+  } });
+  const [nbaTeams, basketballTeams] = await Promise.all([
+    directory.list("nba"), directory.list("mens-college-basketball", "fbs"),
+  ]);
+  assert.deepEqual(nbaTeams.map((team) => team.key), ["nba:lal"]);
+  assert.deepEqual(basketballTeams.map((team) => team.key), ["mens-college-basketball:251"]);
+  assert.equal((await directory.find(basketballTeams[0].key)).name, "Texas Longhorns");
+  assert.ok(calls.some((url) => url.includes("/basketball/mens-college-basketball/teams")));
+  await assert.rejects(directory.list("mens-college-basketball", "fcs"), /requires college/);
+  assert.deepEqual(restoreFavorites(JSON.stringify([...nbaTeams, ...basketballTeams]), { teams: [] }), [...nbaTeams, ...basketballTeams]);
+});
 
 test("college tabs use season-specific ESPN groups without changing favorite keys or lookups", async () => {
   const calls = [];
@@ -95,7 +122,8 @@ test("directory loads both leagues once, retains NFL abbreviations and separates
   assert.equal((await directory.find("college-football:6")).key, "college-football:6");
   assert.equal(await directory.find("nfl:unknown"), undefined);
   assert.equal(await directory.find("https://evil.test"), undefined);
-  await assert.rejects(directory.list("nba"), /Unknown/);
+  assert.ok((await directory.list("nba")).every((team) => team.league === "nba"));
+  assert.ok(calls.some((url) => url.includes("/basketball/nba/teams?limit=1000")));
 });
 
 test("failed or malformed directories retry instead of caching failure", async () => {
@@ -254,13 +282,14 @@ test("editing can toggle without replacing the pressed link or navigating on rel
     document: { createElement: element }, onRemove() {}, onEdit() {},
     isEditing: () => editing, remember() { remembered = true; },
   });
-  const link = container.children[0].children[0];
+  const [handle, link] = container.children[0].children;
   assert.equal(link.draggable, false);
+  assert.equal(handle.hidden, true);
   editing = true;
   link.events.click({ preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
   assert.equal(remembered, false);
-  assert.equal(container.children[0].children[0], link);
+  assert.equal(container.children[0].children[1], link);
 });
 
 test("team search uses readable display-sized type and a viewport-bounded scroll area", async () => {
@@ -278,7 +307,9 @@ test("editable favorites expose labeled X buttons, block navigation and keep a s
     document: { createElement: element }, editing: true, onEdit() {}, onRemove(key) { removed = key; },
   });
   assert.equal(container.hidden, false);
-  const [link, remove] = container.children[0].children;
+  const [handle, link, remove] = container.children[0].children;
+  assert.equal(handle.hidden, false);
+  assert.equal(handle.attributes["aria-label"], "Drag to reorder Dallas Cowboys");
   assert.equal(remove.hidden, false);
   assert.equal(remove.attributes["aria-label"], "Remove Dallas Cowboys from favorites");
   remove.events.click(); assert.equal(removed, teams[0].key);

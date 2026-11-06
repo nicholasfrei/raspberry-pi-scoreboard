@@ -8,6 +8,9 @@ import { confirmedNoGainEnd, fallbackPlayEnd } from "./play-position.js";
 import { blockedFieldGoalReturnPosition, uncertainBlockedFieldGoalSpot } from "./blocked-kick-position.js";
 import { driveStats } from "./drive-stats.js";
 import { fieldPercent, playTrajectory } from "../public/play-trajectory.js";
+import { enrichBasketballGame, isBasketballLeague } from "./basketball.js";
+
+const isPause = (play) => /Timeout|Two-minute warning|End Period|End of Half|End of Regulation/i.test(play?.type?.text ?? "");
 
 function recentPlays(summary) {
   const drives = [...(summary.drives?.previous ?? []), summary.drives?.current].filter(Boolean);
@@ -60,12 +63,12 @@ function driveSummary(drive, orderedPlays, scoringTeams, home, away, league) {
       id: String(play.id), text: play.text,
        period: play.period?.number ?? null,
        clock: play.clock?.displayValue ?? null,
-       down: [1, 2, 3, 4].includes(play.start?.down) ? play.start.down : null,
-       distance: Number.isFinite(play.start?.distance) ? play.start.distance : null,
+       down: !isPause(play) && [1, 2, 3, 4].includes(play.start?.down) ? play.start.down : null,
+       distance: !isPause(play) && Number.isFinite(play.start?.distance) ? play.start.distance : null,
       scoring: Boolean(play.scoringPlay),
       scoringTeamId: play.scoringPlay ? scoringTeams.get(String(play.id)) ?? null : null,
       trajectory: amendment?.trajectory ?? playTrajectory(play, offenseId, home, away),
-       snapPercent: !/^Kickoff$/i.test(play.type?.text ?? "") && String(play.start?.team?.id) === offenseId
+        snapPercent: !isPause(play) && !/^Kickoff$/i.test(play.type?.text ?? "") && String(play.start?.team?.id) === offenseId
          && [1, 2, 3, 4].includes(play.start?.down)
         ? fieldPercent(play.start, home, away) : null,
       penaltyMotion: amendment?.motion ?? penaltyMotion(play, offenseId, home, away),
@@ -206,6 +209,7 @@ function interceptionTouchbackPosition(play, home, away) {
 }
 
 export function enrichGame(game, summary) {
+  if (isBasketballLeague(game?.league)) return enrichBasketballGame(game, summary);
   const competition = summary.header?.competitions?.[0];
   if (!competition || String(summary.header.id) !== game.id) throw new Error("Unexpected game summary");
   const updated = normalizeGame({
@@ -253,7 +257,6 @@ export function enrichGame(game, summary) {
     driveMap.set(String(drive.id), driveSummary(drive, plays, scoringTeams, home, away, updated.league));
   }
   const drives = [...driveMap.values()].filter((drive) => drive.plays.length);
-  const isPause = (play) => /Timeout|Two-minute warning|End Period|End of Half|End of Regulation/i.test(play?.type?.text ?? "");
   // A provider can attach a new timeout to an old drive. Only recover a spot
   // when this drive contains the latest actual football event across the feed;
   // otherwise its old endpoint predates intervening scores or possessions.
@@ -380,6 +383,7 @@ export function enrichGame(game, summary) {
     fieldContext: {
       driveId: currentDrive?.id == null ? null : String(currentDrive.id),
       lastPlayId: latestPlay?.id == null ? null : String(latestPlay.id),
+      lastFootballPlayId: lastFootballPlay?.id == null ? null : String(lastFootballPlay.id),
       lastPlayAt: latestPlay?.wallclock ?? null,
       lastPlaySequence: latestPlay?.sequenceNumber == null ? null : Number(latestPlay.sequenceNumber),
       lastPlayPeriod: latestPlay?.period?.number ?? null,

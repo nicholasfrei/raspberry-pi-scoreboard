@@ -5,7 +5,8 @@ import { gunzipSync } from "node:zlib";
 import { gameHighlights } from "../src/highlights.js";
 
 const root = new URL("./fixtures/games/", import.meta.url);
-const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
+const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"))
+  .filter((entry) => ["nfl", "college-football"].includes(entry.league));
 const kneelIds = [
   "4018730104206", "4018730204202", "401856732438", "401856732441",
   "401856835416", "401856727407", "401856727758", "401856727761",

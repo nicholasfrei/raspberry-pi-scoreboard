@@ -6,7 +6,8 @@ import { comparePlays } from "../src/play-order.js";
 import { createReplayFrames } from "../src/replay.js";
 
 const root = new URL("./fixtures/games/", import.meta.url);
-const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
+const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"))
+  .filter((entry) => ["nfl", "college-football"].includes(entry.league));
 const fixtures = await Promise.all(manifest.map(async (entry) => {
   const summary = JSON.parse(gunzipSync(await readFile(new URL(entry.file, root))));
   const drives = [...(summary.drives?.previous ?? []), summary.drives?.current].filter(Boolean);

@@ -8,8 +8,9 @@ import { createBallPlacement } from "../public/field-animation.js";
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
-const logoCandidatesSource = source.slice(source.indexOf("function logoCandidates(team) {"),
-  source.indexOf("\nfunction setTeamLogo", source.indexOf("function logoCandidates(team) {")));
+const logoCandidatesStart = source.indexOf("function logoCandidates(team) {");
+const logoCandidatesSource = source.slice(logoCandidatesStart,
+  source.indexOf("\nfunction setTeamLogo", logoCandidatesStart));
 
 function fieldView(logoNeedsOutline = async () => false) {
   const nodes = new Map();
@@ -130,12 +131,20 @@ test("midfield uses the color logo first and falls back without changing its siz
   assert.equal(logo.getAttribute("href"), "home-color.png");
   logo.onerror();
   assert.equal(logo.getAttribute("href"), "home.png");
+  const brandedHome = { ...base.selectedTeam, ...teamBrand({ id: "245", logos: [
+    { href: "https://example.test/home-color.png", rel: ["default"] },
+    { href: "https://example.test/home-dark.png", rel: ["dark"] },
+  ] }) };
+  updateField({ ...base, selectedTeam: brandedHome });
+  assert.equal(logo.getAttribute("href"), "https://example.test/home-color.png", "midfield continues to use color art first");
+  logo.onerror();
+  assert.equal(logo.getAttribute("href"), "https://example.test/home-dark.png", "midfield falls back to dark art only on failure");
   updateField(base);
   assert.equal(logo.getAttribute("href"), "home.png");
   assert.match(html, /<image id="field-logo" x="405" y="155" width="190" height="130" preserveAspectRatio="xMidYMid meet"\s*\/>/);
 });
 
-test("scoreboard header uses the same color-first logo order and falls back to dark", () => {
+test("scoreboard and leader logos prefer ESPN dark artwork and fall back to color art", () => {
   const start = source.indexOf("function setTeamLogo(container, team) {");
   const end = source.indexOf("\nfunction updateBrand(", start);
   const image = { addEventListener(event, handler) { this[event] = handler; } };
@@ -143,20 +152,27 @@ test("scoreboard header uses the same color-first logo order and falls back to d
     document: { createElement: () => image },
   });
   const container = { replaceChildren() { this.children = []; }, append(child) { this.children.push(child); } };
-  const color = "https://example.test/team-color.png";
-  const dark = "https://example.test/team-dark.png";
-  const team = { ...teamBrand({ id: "84", logos: [
+  const color = "https://example.test/tamu.png";
+  const dark = "https://example.test/tamu-dark.png";
+  const team = { ...teamBrand({ id: "245", logos: [
     { href: color, rel: ["default"] }, { href: dark, rel: ["dark"] },
-  ] }), name: "Indiana Hoosiers", abbreviation: "IND" };
+  ] }), name: "Texas A&M Aggies", abbreviation: "TAMU" };
+  assert.equal(team.logo, color, "the field's existing logo source stays color-first");
+  assert.equal(team.darkLogo, dark);
+  assert.deepEqual(team.logos, [color, dark], "the field's existing candidate order stays unchanged");
+  assert.match(source, /setTeamLogo\(document\.querySelector\(`#\$\{side\}-seal`\), team\)/,
+    "scoreboard seals use the shared logo renderer");
+  assert.match(source, /setTeamLogo\(teamLogo, team\)/,
+    "game-leader team marks use the shared logo renderer");
   setTeamLogo(container, team);
-  assert.equal(image.src, color);
+  assert.equal(image.src, dark);
   assert.deepEqual(container.children, [image]);
   image.error();
-  assert.equal(image.src, dark);
+  assert.equal(image.src, color, "unavailable dark art falls back to the default logo");
   image.error();
-  assert.equal(container.textContent, "IND");
-  setTeamLogo(container, { name: team.name, abbreviation: "IND", logo: null });
-  assert.equal(container.textContent, "IND");
+  assert.equal(container.textContent, "TAMU");
+  setTeamLogo(container, { name: team.name, abbreviation: "TAMU", logo: null });
+  assert.equal(container.textContent, "TAMU", "teams without usable art fall back to their abbreviation");
 });
 
 test("college conference marks sit at opposite 25s without covering numbers, hashes or routes", () => {
@@ -203,16 +219,17 @@ test("both conference logos use dynamic artwork, fall back on failure, and clear
   }
 });
 
-test("the pin prefers the provider's default color logo and falls back to existing artwork on error", () => {
-  const defaultLogo = "https://example.test/indiana-color.png";
-  const darkLogo = "https://example.test/indiana-white.png";
-  const brand = teamBrand({ id: "84", logos: [
+test("the field possession pin keeps its existing color-first logo order", () => {
+  const defaultLogo = "https://example.test/tamu.png";
+  const darkLogo = "https://example.test/tamu-dark.png";
+  const brand = teamBrand({ id: "245", logos: [
     { href: defaultLogo, rel: ["full", "default"] },
     { href: darkLogo, rel: ["full", "dark"] },
   ] });
-  assert.equal(brand.logo, defaultLogo, "the scoreboard, midfield and pin share color-first branding");
+  assert.equal(brand.logo, defaultLogo, "the field logo source remains color-first");
   assert.deepEqual(brand.logos, [defaultLogo, darkLogo]);
   assert.equal(brand.defaultLogo, defaultLogo);
+  assert.equal(brand.darkLogo, darkLogo);
   const view = fieldView();
   view.updateBallMarkers({ ...game, selectedTeam: { ...game.selectedTeam, ...brand, abbreviation: "IND" } });
   const logo = view.node("#possession-pin-logo");
@@ -224,7 +241,7 @@ test("the pin prefers the provider's default color logo and falls back to existi
   assert.equal(view.node("#possession-pin-fallback").textContent, "IND");
 });
 
-test("a missing default logo uses dark artwork before local overrides and NFL IDs stay isolated", () => {
+test("field logo fallback and NFL ID isolation remain unchanged", () => {
   const darkLogo = "https://example.test/white.png";
   const arkansas = teamBrand({ id: "8", logos: [{ href: darkLogo, rel: ["dark"] }] });
   assert.equal(arkansas.defaultLogo, null);

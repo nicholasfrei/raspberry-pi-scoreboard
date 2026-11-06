@@ -155,10 +155,12 @@ test("picker renders accessible logo/mascot links, saves taps and degrades on im
   const [cowboys, texas, utsa] = container.children;
   assert.equal(cowboys.children[0].alt, "");
   assert.equal(cowboys.children[1].textContent, "Cowboys");
-  assert.equal(cowboys.attributes["aria-label"], "Show Dallas Cowboys");
+  assert.equal(cowboys.children[2].textContent, "· NFL");
+  assert.equal(texas.children[1].textContent, "· NCAAF");
+  assert.equal(cowboys.attributes["aria-label"], "Show Dallas Cowboys · NFL");
   assert.equal(texas.attributes["aria-current"], "page");
   assert.equal(cowboys.attributes["aria-current"], undefined);
-  assert.equal(utsa.href, "/?team=college-football%3A2636");
+  assert.equal(utsa.href, "/?team=college-football%3A2636&manual=1");
   utsa.events.click();
   assert.deepEqual(remembered, ["college-football:2636"]);
   cowboys.children[0].events.error();

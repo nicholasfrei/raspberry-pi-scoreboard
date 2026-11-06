@@ -5,6 +5,7 @@ import { getScoreboard } from "../src/espn.js";
 
 const arkansasUrl = "https://www.espn.com/college-football/team/_/id/8/arkansas-razorbacks";
 const dallasUrl = "https://www.espn.com/nfl/team/_/name/dal/dallas-cowboys";
+const nbaUrl = "https://www.espn.com/nba/team/_/name/lal/los-angeles-lakers";
 
 test("configuration accepts college IDs and NFL abbreviations or IDs", () => {
   assert.deepEqual(parseConfig({ teamUrl: arkansasUrl }), {
@@ -12,15 +13,17 @@ test("configuration accepts college IDs and NFL abbreviations or IDs", () => {
   });
   assert.equal(parseConfig({ teamUrl: dallasUrl }).teamKey, "dal");
   assert.equal(parseConfig({ teamUrl: "https://espn.com/nfl/team/_/id/6/dallas-cowboys" }).league, "nfl");
+  assert.equal(parseConfig({ teamUrl: nbaUrl }).teamKey, "lal");
+  assert.equal(parseConfig({ teamUrl: "https://www.espn.com/mens-college-basketball/team/_/id/57/florida-gators" }).league, "mens-college-basketball");
   assert.equal(parseConfig({ teamUrl: dallasUrl, timeZone: "America/Los_Angeles" }).timeZone, "America/Los_Angeles");
 });
 
 test("invalid config fails clearly instead of silently following the wrong team", () => {
   for (const value of [null, {}, { teamUrl: "dal" }, { teamUrl: "http://www.espn.com/nfl/team/_/name/dal" },
     { teamUrl: "https://example.com/nfl/team/_/name/dal" },
-    { teamUrl: "https://www.espn.com/nba/team/_/name/dal" },
     { teamUrl: "https://www.espn.com/nfl/scoreboard" },
     { teamUrl: "https://www.espn.com/college-football/team/_/name/ark" },
+    { teamUrl: "https://www.espn.com/mens-college-basketball/team/_/name/florida" },
     { teamUrl: dallasUrl, timeZone: "Not/AZone" }]) {
     assert.throws(() => parseConfig(value));
   }

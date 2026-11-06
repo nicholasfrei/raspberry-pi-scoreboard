@@ -6,8 +6,9 @@ import { gunzipSync } from "node:zlib";
 import { loadConfig } from "./src/config.js";
 import { createTeamSelection } from "./src/team-selection.js";
 import { createReplayFrames, REPLAY_GAMES } from "./src/replay.js";
-import { createGameBrowser, isFootballLeague, isValidGameWeek } from "./src/game-browser.js";
+import { createGameBrowser, isFootballLeague, isSupportedLeague, isValidGameWeek, isValidGameDate } from "./src/game-browser.js";
 import { getFieldConference } from "./src/espn.js";
+import { createFavoriteSchedules } from "./src/favorite-schedules.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -24,6 +25,7 @@ const MIME_TYPES = {
 
 const teamSelection = createTeamSelection(config);
 const gameBrowser = createGameBrowser({ timeZone: config.timeZone });
+const favoriteSchedules = createFavoriteSchedules();
 const replayCache = new Map();
 
 async function loadReplay(key) {
@@ -51,7 +53,7 @@ function sendJson(response, statusCode, value) {
 
 async function serveStatic(pathname, response) {
   const asset = pathname === "/" ? "index.html" : pathname === "/games" ? "games.html" : pathname.slice(1);
-  if (!new Set(["games.html", "games.js", "index.html", "app.js", "team-picker.js", "display-size.js", "game-timing.js", "ball-position.js", "field-animation.js", "highlights.js", "touchdown-celebrations.js", "touchdown-celebrations.css", "field-branding.js", "logo-contrast.js", "win-chance.js", "possession-branding.js", "scoring-style.js", "leader-layout.js", "team-record.js", "play-trajectory.js", "fbs-yardline-aliases.js", "drive-illustration.js", "drive-summary.js", "styles.css", "assets/arkansas.png", "assets/vanderbilt.png", "assets/cowboys.png", "assets/eagles.png", "assets/fonts/Graduate-Regular.ttf"]).has(asset)) {
+  if (!new Set(["games.html", "games.js", "index.html", "app.js", "team-picker.js", "favorite-scheduler.js", "favorite-status.js", "favorite-upcoming.js", "display-size.js", "game-timing.js", "ball-position.js", "field-animation.js", "highlights.js", "basketball-shot.js", "touchdown-celebrations.js", "touchdown-celebrations.css", "field-branding.js", "logo-contrast.js", "win-chance.js", "possession-branding.js", "scoring-style.js", "leader-layout.js", "team-record.js", "play-trajectory.js", "fbs-yardline-aliases.js", "drive-illustration.js", "drive-summary.js", "styles.css", "assets/arkansas.png", "assets/vanderbilt.png", "assets/cowboys.png", "assets/eagles.png", "assets/fonts/Graduate-Regular.ttf"]).has(asset)) {
     response.writeHead(404);
     response.end("Not found");
     return;
@@ -89,9 +91,10 @@ const server = createServer(async (request, response) => {
   if (pathname === "/api/teams/search") {
     const league = url.searchParams.get("league") || undefined;
     const division = url.searchParams.get("division") || undefined;
-    if ((league && !["nfl", "college-football"].includes(league))
-      || (division && (league !== "college-football" || !["fbs", "fcs"].includes(division)))) {
-      sendJson(response, 400, { error: "Choose NFL, NCAAF FBS, or NCAAF FCS." });
+    if ((league && !["nfl", "college-football", "nba", "mens-college-basketball"].includes(league))
+      || (division && !((league === "college-football" && ["fbs", "fcs"].includes(division))
+        || (league === "mens-college-basketball" && division === "fbs")))) {
+      sendJson(response, 400, { error: "Choose NFL, NCAAF, NBA, or men's college basketball with a supported division." });
       return;
     }
     try {
@@ -111,21 +114,37 @@ const server = createServer(async (request, response) => {
     const league = url.searchParams.get("league");
     const id = url.searchParams.get("id");
     const weekParam = url.searchParams.get("week");
+    const date = url.searchParams.get("date");
     const week = weekParam === null ? null : Number(weekParam);
     const invalidWeek = pathname === "/api/games" && weekParam !== null && !isValidGameWeek(league, week);
+    const invalidDate = pathname === "/api/games" && date !== null && (isFootballLeague(league) || !isValidGameDate(date));
     if (pathname === "/api/games" && url.searchParams.has("season")) {
       sendJson(response, 400, { error: "Only the current season is supported." });
       return;
     }
-    if (!isFootballLeague(league) || invalidWeek
+    if (!isSupportedLeague(league) || invalidWeek || invalidDate
       || (pathname === "/api/game" && !/^\d{1,15}$/.test(id ?? ""))) {
-      sendJson(response, 400, { error: "Choose a valid NFL or NCAAF game." });
+      sendJson(response, 400, { error: "Choose a valid NFL, NCAAF, NBA, or NCAAM game or date." });
       return;
     }
     try {
-      sendJson(response, 200, await (pathname === "/api/games" ? gameBrowser.list(league, week) : gameBrowser.watch(league, id)));
+      sendJson(response, 200, await (pathname === "/api/games" ? gameBrowser.list(league, week, { date }) : gameBrowser.watch(league, id)));
     } catch {
       sendJson(response, 503, { error: "The game feed is unavailable right now. Please try again." });
+    }
+    return;
+  }
+
+  if (pathname === "/api/favorite-games") {
+    const key = url.searchParams.get("team");
+    if (!/^(?:(?:nfl|nba):(?:\d{1,15}|[a-z]{2,4})|(?:college-football|mens-college-basketball):\d{1,15})$/.test(key ?? "")) {
+      sendJson(response, 400, { error: "Choose a valid NFL, NCAAF, NBA, or NCAAM team." });
+      return;
+    }
+    try {
+      sendJson(response, 200, await favoriteSchedules(key));
+    } catch {
+      sendJson(response, 503, { error: "Favorite game statuses are unavailable right now." });
     }
     return;
   }

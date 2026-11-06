@@ -1,14 +1,80 @@
 # Complete game fixtures
 
-Sixty-two NFL and sixty-eight NCAAF **complete ESPN game summaries**,
-gzip-compressed to keep the repository small. Each includes every reported drive
-and play, scoring plays, team data, box scores, and all other returned fields.
+**230 complete ESPN game summaries**: 62 NFL, 68 NCAAF,
+**50 NBA and 50 NCAAM**, gzip-compressed to keep the repository small. Football
+includes every reported drive and play; basketball retains the complete flat
+`plays` array. Team data, box scores, and all other returned fields are preserved.
 `manifest.json` records source/game URLs, capture times, SHA-256 hashes of the
 uncompressed stored fixtures, final scores, drive/play counts, periods, and play types.
 
 The Cowboys–Eagles game (`nfl/401873009.json.gz`, 187 plays, Dallas 38–21
 Philadelphia) is a separate bundled replay source. It is intentionally not in
 the hundred-game test corpus manifest; `test/replay.test.js` validates its replay.
+
+## 100 basketball games (captured November 6, 2026)
+
+The basketball snapshots follow the existing per-league catalog structure:
+
+- `nba/<eventId>.json.gz`: **50 games, 23,678 plays** (419–541 per game).
+- `mens-college-basketball/<eventId>.json.gz`: **50 games, 24,350 plays**
+  (369–598 per game).
+- The shared `manifest.json` appends their 100 entries after the original 130
+  football entries. Every original football entry and all 131 football gzip
+  files (including the separate replay) were verified unchanged against a
+  pre-capture SHA-256 baseline.
+
+Actual game-start windows, in **UTC**, are discontinuous:
+
+- NBA: 49 Lakers games from **October 22, 2025–February 6, 2026**, plus
+  Orlando at Phoenix on **November 6, 2026** (November 5 locally).
+- NCAAM: 17 games from **February 1–5, 2026** and 33 from
+  **November 1–6, 2026**. Some November 6 UTC starts were November 5 locally.
+
+All were downloaded afresh from ESPN's public, unofficial
+`https://site.api.espn.com/apis/site/v2/sports/basketball/{league}/summary?event={id}`
+endpoint, with one-second pauses between basketball summary requests within a
+batch. The IDs came from the earlier research list in
+[data sources](../../../docs/data-sources.md#basketball-probe-and-collection-status-november-56-2026):
+NCAAM single-day scoreboards and the Lakers' `teams/13/schedule?season=2026`.
+That public schedule was fetched again to select replacement NBA game
+`401810595` (Philadelphia at Los Angeles). Candidate `401810234` was excluded:
+its header reported Los Angeles 143–135 Utah, while the final play reported
+141–135. No scores or plays were fabricated, repaired, pruned, or reordered in
+the stored responses. Fresh captures may differ from the earlier research;
+for example, `401906770` now contains 440 plays rather than the earlier 437.
+
+The manifest retains source/game URLs, capture times, fixture SHA-256,
+team IDs, final scores, play counts, periods and play types. For compatibility,
+`kickoffAt` means the scheduled game start for basketball too, and `driveCount`
+is zero. The raw basketball plays preserve IDs, text, clocks, periods, score
+snapshots, participant IDs, shot metadata, and original provider ordering.
+
+`node --test test/basketball-fixtures.test.js` runs entirely offline. It checks
+exact league/file counts and uniqueness, gzip/JSON integrity and SHA-256,
+matching event/league IDs, completed status, `playByPlaySource: "full"`, all
+regulation periods, final-score agreement with an end-game marker, and manifest
+metadata. Every play is passed through the basketball adapter from **both team
+perspectives**, checking text, type, clock, period, scores and participant IDs;
+reversing the input must produce the same normalized order. Independently
+transcribed NBA/NCAAM play IDs cover assisted threes, missed free throws
+(including a miss with positive `scoreValue`), compact college types, blocks,
+and opening/closing source markers. Capture rejection cases cover incomplete,
+wrong-league, duplicate-play, score-mismatched and truncated responses. Capture-day
+validation passed **104/104 basketball fixture tests**; the full `npm test` run
+reported **1,030 passed, zero failed, two skipped** (the optional Chromium
+rendering tests require `BASKETBALL_CHROME_BIN`). `git diff --check` also passed.
+
+Limitations: this is a convenience sample, not a representative league sample;
+NBA is Lakers-heavy, NCAAM includes some non-Division-I opponents, and neither
+league's sample includes overtime. Historical summaries do not prove live
+polling behavior, correction timing or delivery order. Provider sequence reuses,
+corrections, missing athlete names, and invalid/sentinel shot coordinates are
+preserved, not fixed. The existing shared play comparator puts `End Period`
+after ESPN's basketball `End Game` type within a period; the tests verify the
+source end-game marker without claiming that the adapter's last event is that
+marker. No production adapter changes are included in this fixture addition.
+ESPN reachability does not grant redistribution rights or a stable API contract;
+see [data-source access limitations](../../../docs/data-sources.md).
 
 ## Original 50 saved games
 
@@ -87,7 +153,7 @@ lists every captured matchup. The new plays include NFL overtime and a safety,
 college overtime, nullified punt-return touchdowns with enforced penalties,
 and a declined foul followed by a separately enforced identical foul.
 
-Total: **23,849 unique plays**. The corpus includes holding, false starts,
+Football total: **23,849 unique plays**. The football corpus includes holding, false starts,
 pass interference, roughing the passer, offsetting penalties, intentional
 grounding, nullified plays, sacks, interceptions, own/opponent fumble recoveries,
 punts/returns, missed/blocked field goals, touchdowns with bundled XP/two-point
@@ -98,7 +164,7 @@ current live situations, and missing/corrected data.
 
 ## Tests and limitations
 
-`npm test` reads these files locally and **never fetches ESPN**. The full-game
+`npm test` reads these files locally and **never fetches ESPN**. The football full-game
 tests check file integrity, all four quarters, known final scores through the
 API adapter, then every play from both teams' perspectives: recent-play text,
 scores, clock/period, ball/line-to-gain bounds, possession, and highlight safety.
@@ -163,6 +229,11 @@ node scripts/capture-game-fixtures.js college-football:401856726
 
 The example ID is not in this corpus; duplicate IDs are rejected. Supply
 multiple `league:ID` arguments to add several games at once.
+Basketball uses the same command with `nba:ID` or
+`mens-college-basketball:ID`. Normal append mode refuses to overwrite an
+existing gzip file, even if that file is absent from the manifest. All requested
+summaries must validate before a batch is written. For a new basketball capture,
+use small batches and verify the target league counts afterwards.
 `--refresh-all` deliberately recaptures every existing game instead. The script
 is network-dependent, validates complete play-by-play, and records the source,
 capture time, and hash. It is not part of the tests or app startup.

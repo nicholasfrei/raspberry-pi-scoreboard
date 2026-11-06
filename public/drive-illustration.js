@@ -4,10 +4,10 @@ const x = (percent) => 104 + percent * 7.92;
 const CENTER = 220;
 
 export function lastDriveSnap(plays) {
-  // ESPN repeats the preceding snap coordinates on terminal markers. They are
-  // not a new snap that can replace its interception, punt, or pass route.
+  // ESPN repeats the preceding snap coordinates on pauses/terminal markers.
+  // They cannot replace the last actual snap, even in older cached responses.
   return plays?.findLast((play) => Number.isFinite(play.snapPercent)
-    && !/^(?:End Period|End of Game|End of Half|End of Regulation)$/i.test(play.type ?? ""));
+    && !/Timeout|Two-minute warning|End Period|End of Game|End of Half|End of Regulation/i.test(play.type ?? ""));
 }
 
 export function illustratedDrive(drive) {

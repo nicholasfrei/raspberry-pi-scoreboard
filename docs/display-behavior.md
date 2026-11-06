@@ -28,6 +28,13 @@ and the row can shrink as a last resort rather than clipping the footer. Replay
 uses a compact two-column toolbar, and long drives scroll without enlarging the
 row. A 12px bottom inset keeps the feed-status line inside the display.
 
+When a basketball favorite is explicitly configured, that same row switches to
+a branded court diagram and a full scrolling play-by-play list. Basketball does
+not show football markers, down-and-distance, or drive controls. Its three
+leader cards present points, assists, and rebounds. ESPN's play feed does not
+provide a consistently verified live court coordinate, so the court remains a
+schematic rather than inventing player or ball locations.
+
 ### Distance-first typography
 
 The semantic `--type-*` tokens at the top of `public/styles.css` distinguish
@@ -68,6 +75,15 @@ Game Leaders remain beneath the last completed game when its player stats are
 available; Next Up can appear beneath them when the next matchup is known and
 space permits, and remains on its own when the upcoming matchup takes over for
 the countdown. The season is fetched dynamically; no particular matchup is hard-coded.
+
+During a pregame countdown, the play-by-play panel becomes **Favorites Upcoming**
+for every league. It lists each saved favorite's next scheduled matchup and start
+date/time in the display's timezone, mixing NFL, NCAAF, NBA and NCAAM favorites
+in soonest-first order. A known date with a TBD time appears after timed games on
+that date; undated games and favorites without an upcoming game appear last.
+Missing schedules show loading/unavailable status rather than an invented start
+time, and stale listings are labeled. The list scrolls within the existing panel;
+normal drives/play-by-play return when the countdown ends and ESPN confirms play.
 
 The browser polls every **five minutes** normally, switching to **10 seconds**
 starting **five minutes before kickoff**, including while waiting for ESPN's

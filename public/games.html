@@ -12,7 +12,7 @@
     <main class="games-browser">
       <header class="games-heading">
         <div class="games-intro">
-          <h1 id="games-title">Football scores</h1>
+          <h1 id="games-title">College football scores</h1>
           <div class="games-actions">
             <button id="games-refresh" type="button">Refresh</button>
             <a class="scores-link" href="/">Back</a>
@@ -22,6 +22,8 @@
           <nav class="games-leagues" aria-label="Scores league">
             <a href="/games?league=college-football" data-league="college-football">NCAAF · Top 25</a>
             <a href="/games?league=nfl" data-league="nfl">NFL</a>
+            <a href="/games?league=mens-college-basketball" data-league="mens-college-basketball">NCAAM - Top 25</a>
+            <a href="/games?league=nba" data-league="nba">NBA</a>
           </nav>
           <div class="games-week-control">
             <span id="games-week-label">Week</span>
@@ -34,6 +36,11 @@
           </div>
           <span id="games-week"></span>
         </div>
+        <nav id="games-dates" class="games-dates" aria-label="Scores date" hidden>
+          <button id="games-dates-prev" type="button" aria-label="Previous week">‹</button>
+          <div id="games-date-days" class="games-date-days"></div>
+          <button id="games-dates-next" type="button" aria-label="Next week">›</button>
+        </nav>
       </header>
       <div id="games-list" class="games-list" aria-label="Games by kickoff time" aria-busy="true"></div>
       <footer class="games-footer">

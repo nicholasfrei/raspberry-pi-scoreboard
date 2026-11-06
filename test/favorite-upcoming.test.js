@@ -1,0 +1,184 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
+import { favoriteUpcomingGames, renderFavoriteUpcoming } from "../public/favorite-upcoming.js";
+import { favoriteTeam, belongsTo } from "../public/favorite-status.js";
+import { kickoffCountdown } from "../public/game-timing.js";
+
+const favorites = [
+  { key: "nfl:dal", name: "Dallas Cowboys", logo: "https://example.com/dal.png" },
+  { key: "college-football:8", name: "Arkansas Razorbacks" },
+  { key: "nba:24", name: "San Antonio Spurs" },
+  { key: "mens-college-basketball:8", name: "Arkansas Razorbacks" },
+];
+function game(team, id, kickoffAt, extra = {}) {
+  const league = team.key.split(":")[0];
+  return { id, league, kickoffAt, state: "scheduled", homeAway: "away",
+    selectedTeam: { id: league === "nfl" ? "6" : team.key.split(":")[1], abbreviation: league === "nfl" ? "DAL" : "FAV" },
+    opponent: { id: "999", name: "Opponent" }, ...extra };
+}
+
+test("one next scheduled game per favorite sorts chronologically across all four leagues", () => {
+  const schedules = Object.fromEntries(favorites.map((team, index) => [team.key, { games: [
+    game(team, "later", "2026-11-20T18:00:00Z"),
+    game(team, "next", `2026-11-0${9 - index}T18:00:00Z`),
+    game(team, "live", "2026-11-05T18:00:00Z", { state: "live" }),
+    game(team, "final", "2026-11-04T18:00:00Z", { state: "final" }),
+    game(team, "cancelled", "2026-11-05T18:00:00Z", { state: "unknown", status: "Canceled" }),
+  ] }]));
+  const before = structuredClone(schedules);
+  const rows = favoriteUpcomingGames(favorites, schedules);
+  assert.deepEqual(rows.map(({ league }) => league), ["NCAAM", "NBA", "NCAAF", "NFL"]);
+  assert.ok(rows.every(({ game }) => game.id === "next"));
+  assert.deepEqual(schedules, before, "selection must not mutate cached schedules");
+});
+
+test("TBD dates retain their day, unknown dates and missing games sort last, and ties retain favorite order", () => {
+  const schedule = (team, kickoffAt, extra) => ({ games: [game(team, "next", kickoffAt, extra)] });
+  const schedules = {
+    [favorites[0].key]: schedule(favorites[0], "2026-11-07T00:00:00Z", { timeTbd: true }),
+    [favorites[1].key]: schedule(favorites[1], "2026-11-07T18:00:00Z"),
+    [favorites[2].key]: schedule(favorites[2], "2026-11-08T18:00:00Z"),
+    [favorites[3].key]: schedule(favorites[3], null, { timeTbd: true }),
+  };
+  assert.deepEqual(favoriteUpcomingGames(favorites, schedules).map(({ team }) => team.key),
+    [favorites[1].key, favorites[0].key, favorites[2].key, favorites[3].key]);
+  schedules[favorites[0].key] = schedule(favorites[0], "2026-11-07T18:00:00Z");
+  assert.equal(favoriteUpcomingGames(favorites, schedules)[0].team.key, favorites[0].key);
+  schedules[favorites[0].key] = { games: [] };
+  const rows = favoriteUpcomingGames(favorites, schedules);
+  assert.equal(rows.at(-1).team.key, favorites[0].key);
+  assert.equal(rows.at(-1).game, null);
+  assert.equal(rows.at(-1).loaded, true);
+});
+
+test("matching isolates leagues and teams, including NFL aliases and opponent-oriented games", () => {
+  const dal = game(favorites[0], "dal", "2026-11-07T18:00:00Z");
+  const spurs = game(favorites[2], "spurs", "2026-11-07T18:00:00Z");
+  const rows = favoriteUpcomingGames(favorites, {
+    [favorites[0].key]: { games: [dal] },
+    [favorites[1].key]: { games: [game(favorites[3], "wrong-league", "2026-11-07T18:00:00Z")] },
+    [favorites[2].key]: { games: [{ ...spurs, selectedTeam: spurs.opponent, opponent: spurs.selectedTeam }] },
+  });
+  assert.equal(rows[0].game.id, "dal");
+  assert.equal(rows[1].game.id, "spurs");
+  assert.equal(rows[1].opponent.name, "Opponent");
+  assert.equal(rows[1].home, true);
+  assert.equal(rows.find(({ team }) => team.key === favorites[1].key).game, null);
+  assert.equal(rows.find(({ team }) => team.key === favorites[3].key).loaded, false);
+});
+
+function element() {
+  return { children: [], hidden: false, dataset: {}, scrollTop: 0, attributes: {},
+    replaceChildren(...children) { this.children = children; }, append(...children) { this.children.push(...children); },
+    setAttribute(key, value) { this.attributes[key] = value; }, addEventListener() {},
+    classList: { contains() { return false; }, toggle() {} } };
+}
+const document = { createElement: element };
+function text(node) { return [node.textContent ?? "", ...node.children.map(text)].filter(Boolean).join(" "); }
+
+test("rows render full favorite names, league, opponent, start times, empty and stale states safely", () => {
+  const list = element();
+  const rows = favoriteUpcomingGames(favorites, {
+    [favorites[0].key]: { games: [game(favorites[0], "next", "2026-11-07T18:00:00Z")], stale: true },
+    [favorites[1].key]: { games: [] },
+    [favorites[2].key]: { stale: true },
+  });
+  renderFavoriteUpcoming(list, rows, { document, kickoffText: () => "SAT, NOV 7 · 12:00 PM" });
+  assert.match(text(list), /Dallas Cowboys NFL @ Opponent SAT, NOV 7 · 12:00 PM Schedule delayed/);
+  assert.match(text(list), /No upcoming game listed/);
+  assert.match(text(list), /Schedule unavailable · retrying/);
+  assert.match(text(list), /Loading schedule…/);
+  renderFavoriteUpcoming(list, [], { document });
+  assert.match(text(list), /Add favorite teams/);
+});
+
+const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
+function panelFixture() {
+  const nodes = new Map();
+  const node = (selector) => {
+    if (!nodes.has(selector)) nodes.set(selector, element());
+    return nodes.get(selector);
+  };
+  node("#favorite-upcoming").hidden = true;
+  const functions = source.slice(source.indexOf("function renderUpcomingFavorites()"), source.indexOf('\ndocument.querySelector("#drive-current").addEventListener'));
+  const state = runInNewContext(`let driveGameId, selectedDriveId, renderedDriveId, renderedLastPlayId;
+    let favoriteTeams = [], favoriteSchedulesByKey = {}, lastPayload = null;
+    ${functions}
+    ({ renderDrives, renderUpcomingFavorites, set(favorites, schedules, payload) {
+      favoriteTeams = favorites; favoriteSchedulesByKey = schedules; lastPayload = payload;
+    } })`, {
+    document: { ...document, querySelector: node }, favoriteUpcomingGames, renderFavoriteUpcoming, favoriteTeam, belongsTo,
+    kickoffCountdown, kickoffText: (game) => game.kickoffAt, reducedMotion: { matches: true },
+    ballPlacement: { update() {} }, renderFieldDrive() {}, driveSummaryLabel: () => "",
+  });
+  return { ...state, node };
+}
+
+test("countdowns replace plays in every league; live/final/halftime restore play-by-play", () => {
+  for (const team of favorites) {
+    const panel = panelFixture();
+    const next = game(team, "next", new Date(Date.now() + 60_000).toISOString());
+    panel.set([team], { [team.key]: { games: [next] } });
+    panel.renderDrives(next);
+    assert.equal(panel.node("#favorite-upcoming").hidden, false);
+    assert.equal(panel.node("#drive-content").hidden, true);
+    assert.equal(panel.node("#plays-heading").textContent, "FAVORITES UPCOMING");
+    assert.equal(panel.node("#drive-history").hidden, true);
+    for (const state of ["live", "final"]) {
+      panel.renderDrives({ ...next, state, status: "Halftime", period: 2 });
+      assert.equal(panel.node("#favorite-upcoming").hidden, true);
+      assert.equal(panel.node("#drive-content").hidden, false);
+      assert.notEqual(panel.node("#plays-heading").textContent, "FAVORITES UPCOMING");
+    }
+  }
+});
+
+test("fresh active payload replaces cached game state without erasing other favorites or later matchups", () => {
+  const panel = panelFixture();
+  const scheduled = game(favorites[0], "current", new Date(Date.now() + 60_000).toISOString());
+  const next = game(favorites[0], "next", "2026-12-01T18:00:00Z");
+  panel.set(favorites, { [favorites[0].key]: { games: [scheduled, next], refreshedAt: "2026-11-06T18:00:00Z" } },
+    { spotlight: { ...scheduled, state: "live" }, refreshedAt: "2026-11-06T18:01:00Z" });
+  panel.renderDrives(scheduled);
+  assert.match(text(panel.node("#favorite-upcoming-list")), /2026-12-01T18:00:00Z/);
+  assert.equal(panel.node("#favorite-upcoming-list").children.length, 4);
+  assert.match(text(panel.node("#favorite-upcoming-list")), /Loading schedule/);
+});
+
+test("schedule refresh works for a single favorite and watched games, preserving stale listings", async () => {
+  const requests = [];
+  let response;
+  let renders = 0;
+  const functions = source.slice(source.indexOf("function setFavoriteTeams("), source.indexOf("\nasync function refreshScoreboard("));
+  const refresh = runInNewContext(`let favoriteTeams = [], favoriteRosterVersion = 0, favoriteStatuses = {},
+    favoriteSchedulesByKey = {}, favoriteStatusTimes = {}, favoriteStatusDeadlines = {}, favoriteStatusesReady = false,
+    favoriteStatusTimer = null, favoriteStatusRunningVersion = null, lastPayload = null, activeTeamKey = null;
+    const watchedGame = { id: 'watched', league: 'nba' };
+    ${functions}
+    ({ setFavoriteTeams, refreshFavoriteStatuses,
+      get schedules() { return favoriteSchedulesByKey; },
+      due(key) { favoriteStatusDeadlines[key] = 0; } })`, {
+    fetch: async (url) => { requests.push(url); if (response instanceof Error) throw response;
+      return { ok: true, json: async () => response }; },
+    AbortSignal, setTimeout: () => 1, clearTimeout() {},
+    renderUpcomingFavorites() { renders++; }, maybeAutoSelectFavorite() {}, updateFavoriteStatusFromPayload() {},
+    statusFromFavoriteSchedule: () => null, favoriteHold: null,
+  });
+  const team = favorites[2];
+  const next = game(team, "next", "2026-12-01T18:00:00Z");
+  refresh.setFavoriteTeams([team]);
+  response = { games: [next], refreshedAt: "2026-11-06T18:00:00Z", nextRefreshAt: Date.now() + 60_000 };
+  await refresh.refreshFavoriteStatuses();
+  assert.deepEqual(requests, ["/api/favorite-games?team=nba%3A24"]);
+  assert.equal(refresh.schedules[team.key].games[0].id, "next");
+  response = new Error("Offline");
+  refresh.due(team.key);
+  await refresh.refreshFavoriteStatuses();
+  assert.equal(refresh.schedules[team.key].stale, true);
+  assert.equal(refresh.schedules[team.key].games[0].id, "next");
+  refresh.setFavoriteTeams([]);
+  assert.equal(Object.keys(refresh.schedules).length, 0);
+  assert.ok(renders >= 4, "loading, successful, stale and removed favorites rerender immediately");
+});

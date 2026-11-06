@@ -15,7 +15,8 @@ import { reportedEnforcement } from "../src/penalty.js";
 import { kickPosition } from "../src/kick-position.js";
 
 const root = new URL("./fixtures/games/", import.meta.url);
-const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
+const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"))
+  .filter((entry) => ["nfl", "college-football"].includes(entry.league));
 const fixtures = await Promise.all(manifest.map(async (entry) => {
   const raw = gunzipSync(await readFile(new URL(entry.file, root)));
   const summary = JSON.parse(raw);

@@ -9,12 +9,13 @@ function parseTeamConfig(value) {
       || url.username || url.password || url.port) {
     throw new Error("teamUrl must be an https://www.espn.com/ team URL.");
   }
-  const match = /^\/(college-football|nfl)\/team\/_\/(id|name)\/([^/]+)(?:\/[^/]+)?\/?$/.exec(url.pathname);
-  if (!match) throw new Error("Use an ESPN college-football or NFL team page, not a game or schedule URL.");
+  const match = /^\/(college-football|nfl|nba|mens-college-basketball)\/team\/_\/(id|name)\/([^/]+)(?:\/[^/]+)?\/?$/.exec(url.pathname);
+  if (!match) throw new Error("Use an ESPN team page for NFL, NCAAF, NBA or men's college basketball, not a game or schedule URL.");
   const [, league, kind, key] = match;
+  const abbreviationLeague = league === "nfl" || league === "nba";
   if ((kind === "id" && !/^\d+$/.test(key))
-      || (kind === "name" && (league !== "nfl" || !/^[a-z]{2,4}$/i.test(key)))) {
-    throw new Error("College teams require /id/<number>; NFL teams accept /name/<abbreviation> or /id/<number>.");
+      || (kind === "name" && (!abbreviationLeague || !/^[a-z]{2,4}$/i.test(key)))) {
+    throw new Error("College basketball and NCAAF teams require /id/<number>; NBA and NFL teams accept /name/<abbreviation> or /id/<number>.");
   }
   const timeZone = value.timeZone ?? "America/Chicago";
   if (typeof timeZone !== "string" || !timeZone.trim()) throw new Error("timeZone must be an IANA time-zone name.");

@@ -12,8 +12,12 @@ import { illustratedDrive, lastDriveSnap } from "./drive-illustration.js";
 import { driveSummaryLabel, playDownDistance } from "./drive-summary.js";
 import { createBallPlacement, ROUTE_DURATION_MS, RETURN_DELAY_MS, RETURN_DURATION_MS } from "./field-animation.js";
 import { startTeamPicker } from "./team-picker.js";
+import { favoriteGameStatuses, statusFromFavoriteSchedule, favoriteTeam, belongsTo } from "./favorite-status.js";
+import { favoriteUpcomingGames, renderFavoriteUpcoming } from "./favorite-upcoming.js";
+import { createFavoriteHold, createWatchedGameHold, FAVORITE_HOLD_KEY, selectFavoriteKey, watchedGameReturnUrl, WATCHED_GAME_HOLD_KEY } from "./favorite-scheduler.js";
 import { winChanceTeams } from "./win-chance.js";
 import { CELEBRATION_TEAMS, celebrationPreview, renderTouchdownCelebration } from "./touchdown-celebrations.js";
+import { createBasketballShot } from "./basketball-shot.js";
 
 function fitDisplay() {
   const scale = displayScale(window.innerWidth, window.innerHeight);
@@ -30,10 +34,27 @@ let lastPayload = null;
 let displayedGame = null;
 let timeZone = "America/Chicago";
 let selectedTeamId = null;
+let favoriteTeams = [];
+let favoriteStatuses = {};
+let favoriteSchedulesByKey = {};
+let favoriteStatusesReady = false;
+let favoriteStatusTimes = {};
+let favoriteStatusDeadlines = {};
+let favoriteStatusTimer = null;
+let favoriteStatusRunningVersion = null;
+let favoriteRosterVersion = 0;
+let favoriteNavigationPending = false;
 const highlightTracker = createHighlightTracker();
 const ballPositionTracker = createBallPositionTracker();
 const ballPlacement = createBallPlacement({ render: updateFootballMarker });
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+const basketballShot = createBasketballShot({ svg: document.querySelector(".basketball-court"),
+  prefersReducedMotion: () => reducedMotion.matches });
+// Illustrative only: the left court hoop is at (152.64, 220). Neither the
+// direction nor the launch point represents the actual play or scoring team.
+// Scale a 29.5-inch-circumference ball to an 18-inch rim.
+const basketballShotGeometry = { start: { x: 330, y: 240 }, control: { x: 245, y: 100 },
+  rim: { x: 152.64, y: 220 }, dropY: 236, rimWidth: 12.48, ballRadius: 12.48 * 29.5 / (36 * Math.PI) };
 let highlightTimer;
 let activeHighlight = null;
 let previewPending = new URLSearchParams(location.search).get("preview");
@@ -188,6 +209,7 @@ function renderFieldDrive(game, drive) {
 
 function hideHighlight() {
   clearTimeout(highlightTimer);
+  basketballShot.stop();
   activeHighlight = null;
   document.querySelector("#highlight").hidden = true;
   document.querySelector(".score-panel").classList.remove("has-highlight");
@@ -231,8 +253,39 @@ function showHighlight(event, game, demo = false, duration = highlightDuration(e
   highlightTimer = setTimeout(hideHighlight, duration);
 }
 
+// The scoring flag can come from a corrected score snapshot rather than this
+// play. A highlight or score delta alone is not evidence of a made shot.
+function isMadeBasketballShot(event, game) {
+  if (event.id == null || !Array.isArray(game.plays)) return false;
+  const matches = game.plays.filter((play) => play?.id === event.id);
+  if (matches.length !== 1) return false;
+  const play = matches[0];
+  const words = (value) => typeof value === "string" ? value.replace(/([a-z])([A-Z])/g, "$1 $2") : "";
+  const type = words(play.type);
+  const text = words(play.text);
+  const description = `${type} ${text}`;
+  const shot = /\b(?:shot|lay[ -]?up|dunk|jumper|field[ -]?goal|free[ -]?throw|3[ -]?(?:pt|point(?:er)?)|three[ -]?point(?:er)?)\b/i;
+  // A foul or rebound mentioned after a basket is not necessarily the event
+  // itself. The provider can even classify a made shot as a foul from its text.
+  if (/\b(?:rebound|foul|time[ -]?out)\b/i.test(type) || play.eventCategory === "rebound") return false;
+  if (/\btime[ -]?out\b|\bmiss(?:ed|es)?\b|\b(?:not|no)\s+(?:a\s+)?(?:make|made|basket|shot)\b/i.test(description)
+      || /^\s*(?:(?:team|offensive|defensive)\s+)?rebound\b/i.test(text)) return false;
+  if (!shot.test(type) && /\b(?:rebound|foul)\b/i.test(text)) return false;
+  const shotCategory = ["field-goal", "three-pointer", "free-throw"].includes(play.eventCategory);
+  if (!(shotCategory || play.eventCategory === "foul" && shot.test(type)) || !shot.test(description)) return false;
+  return Number.isFinite(play.scoreValue) && play.scoreValue > 0 || /\b(?:made|makes)\b/i.test(description);
+}
+
 function updateHighlights(payload) {
   const game = payload.spotlight;
+  // A preview may start on a non-live game for inspection, but must not keep
+  // running after the displayed game or its feed becomes invalid.
+  if (activeHighlight && (payload.stale || payload.gamecastUnavailable || !game || game.state !== "live"
+      || game.id !== activeHighlight.gameId || game.league !== activeHighlight.league
+      || !activeHighlight.demo && (!Array.isArray(game.highlights)
+        || !Array.isArray(game.latestPlayOrder) && !Number.isFinite(game.latestPlaySequence)))) {
+    basketballShot.stop();
+  }
   if (activeHighlight && !activeHighlight.demo) {
     const stillValid = !payload.stale && !payload.gamecastUnavailable && game?.state === "live"
       && game.id === activeHighlight.gameId && game.league === activeHighlight.league && game.highlights?.some((event) =>
@@ -241,12 +294,18 @@ function updateHighlights(payload) {
     const moved = activeHighlight.kind === "touchdown" && game.ball && (
       game.ball.percent !== activeHighlight.ballPercent || game.possessionTeamId !== activeHighlight.possessionTeamId);
     if (!stillValid || moved) hideHighlight();
-    else if (["touchdown", "field-goal"].includes(activeHighlight.kind)) {
+    else if (["touchdown", "field-goal", "basketball-score", "basketball-three-pointer"].includes(activeHighlight.kind)) {
       document.querySelector("#highlight-detail").textContent = highlightDetail(activeHighlight, game);
     }
   }
   const event = highlightTracker.observe(payload);
-  if (event) showHighlight(event, game);
+  if (event) {
+    showHighlight(event, game);
+    if (game.sport === "basketball" && ["basketball-score", "basketball-three-pointer"].includes(event.kind)
+        && isMadeBasketballShot(event, game)) {
+      basketballShot.start({ geometry: basketballShotGeometry });
+    }
+  }
   if (previewPending && game) {
     const noPenaltyYards = previewPending === "penalty-no-yards";
     const kind = noPenaltyYards ? "penalty" : previewPending;
@@ -257,6 +316,10 @@ function updateHighlights(payload) {
           penaltyYards: noPenaltyYards ? null : 15 }
         : { kind, teamId: game.selectedTeam.id, detail: `Score returns after ${highlightDuration(kind) / 1000} seconds` };
       showHighlight(event, game, true);
+      if (!payload.stale && !payload.gamecastUnavailable && game.sport === "basketball"
+          && ["basketball-score", "basketball-three-pointer"].includes(kind)) {
+        basketballShot.start({ geometry: basketballShotGeometry });
+      }
     }
   }
 }
@@ -305,9 +368,13 @@ function logoCandidates(team) {
   return [...new Set([team?.defaultLogo, team?.logo, ...(team?.logos ?? [])].filter(Boolean))];
 }
 
+function scoreboardLogoCandidates(team) {
+  return [...new Set([team?.darkLogo, ...logoCandidates(team)].filter(Boolean))];
+}
+
 function setTeamLogo(container, team) {
   container.replaceChildren();
-  const logos = logoCandidates(team);
+  const logos = scoreboardLogoCandidates(team);
   if (!logos.length) {
     container.textContent = team.abbreviation;
     return;
@@ -325,11 +392,18 @@ function setTeamLogo(container, team) {
 
 function updateBrand(payload) {
   const team = payload.team;
+  const basketball = payload.league === "nba" || payload.league === "mens-college-basketball";
   timeZone = payload.timeZone ?? "America/Chicago";
   selectedTeamId = team.id;
-  document.title = `${team.name} Football Scoreboard`;
-  document.querySelector(".mount").setAttribute("aria-label", `${team.name} football scoreboard`);
+  document.title = `${team.name} ${basketball ? "Basketball" : "Football"} Scoreboard`;
+  document.querySelector(".mount").classList.toggle("is-basketball", basketball);
+  document.querySelector(".basketball-court").dataset.league = payload.league;
+  document.querySelector(".mount").setAttribute("aria-label", `${team.name} ${basketball ? "basketball" : "football"} scoreboard`);
+  document.querySelector(".mount h1").textContent = `${basketball ? "Basketball" : "Football"} scoreboard`;
+  document.querySelector(".field-wrap").setAttribute("aria-label", basketball ? "Basketball court illustration" : "Football field illustration");
+  document.querySelector(".play-panel").setAttribute("aria-label", basketball ? "Basketball play-by-play" : "Drive history and play-by-play");
   document.documentElement.style.setProperty("--team-color", team.color);
+  document.querySelector(".countdown-label").textContent = basketball ? "UNTIL TIPOFF" : "UNTIL KICKOFF";
 }
 
 function fitEndzoneLabels() {
@@ -355,6 +429,23 @@ function updateField(game) {
   field.style.setProperty("--away-color", awayBranding.color);
   field.style.setProperty("--home-ink", homeBranding.ink);
   field.style.setProperty("--away-ink", awayBranding.ink);
+  if (game.sport === "basketball") {
+    document.querySelector(".basketball-court").dataset.league = game.league;
+    const logo = document.querySelector("#court-logo");
+    const fallback = document.querySelector("#court-logo-fallback");
+    const logos = logoCandidates(home);
+    let index = 0;
+    fallback.textContent = logos.length ? "" : home.abbreviation;
+    logo.onerror = () => {
+      if (++index < logos.length) logo.setAttribute("href", logos[index]);
+      else { logo.removeAttribute("href"); fallback.textContent = home.abbreviation; }
+    };
+    if (logos.length) logo.setAttribute("href", logos[0]);
+    else logo.removeAttribute("href");
+    document.querySelector("#court-play-marker").setAttribute("visibility", "hidden");
+    updateBallMarkers(game);
+    return;
+  }
   for (const [selector, text] of [["#endzone-school", away.mascot], ["#endzone-mascot", home.mascot]]) {
     const label = document.querySelector(selector);
     label.textContent = text.toUpperCase();
@@ -445,8 +536,11 @@ function updateBallMarkers(game) {
     const pause = game.ballHeld && /timeout/i.test(game.fieldContext?.lastPlayType ?? "") ? "TIMEOUT · " : "";
     document.querySelector("#ball-detail").replaceChildren(pause, possession, " · ", down, ` · ${position}`);
   } else {
-    document.querySelector("#ball-detail").textContent = game.state === "live" && game.period === 2 && /halftime/i.test(game.status)
-      ? "Halftime · awaiting second-half kickoff" : ballPositionFallback(game);
+    document.querySelector("#ball-detail").textContent = game.sport === "basketball"
+      ? kickoffCountdown(game) !== null ? ""
+        : game.state === "live" ? "Game in progress · play-by-play below" : "Basketball court · play-by-play below"
+      : game.state === "live" && game.period === 2 && /halftime/i.test(game.status)
+        ? "Halftime · awaiting second-half kickoff" : ballPositionFallback(game);
   }
 
 }
@@ -462,6 +556,30 @@ function updateFootballMarker(game, { hidden = false } = {}) {
       if (marker.style.transform !== transform) marker.style.transform = transform;
     }
   }
+}
+
+function renderUpcomingFavorites() {
+  if (document.querySelector("#favorite-upcoming").hidden) return;
+  const schedules = { ...favoriteSchedulesByKey };
+  // The active feed can update a game before the shared schedule refreshes.
+  // Include its next matchup as well, without discarding other schedule games.
+  if (lastPayload && !lastPayload.stale) {
+    for (const team of favoriteTeams) {
+      const saved = schedules[team.key];
+      if (Date.parse(saved?.refreshedAt) > Date.parse(lastPayload.refreshedAt)) continue;
+      const games = [lastPayload.spotlight, lastPayload.nextGame].filter((game) => game
+        && game.league === team.key.split(":")[0] && belongsTo(game, favoriteTeam(team)));
+      if (!games.length) continue;
+      const ids = new Set(games.map((game) => `${game.league}:${game.id}`));
+      schedules[team.key] = { ...saved, games: [...games,
+        ...(saved?.games ?? []).filter((game) => !ids.has(`${game.league}:${game.id}`))] };
+    }
+  }
+  const content = document.querySelector("#favorite-upcoming");
+  const scroll = content.scrollTop;
+  renderFavoriteUpcoming(document.querySelector("#favorite-upcoming-list"), favoriteUpcomingGames(favoriteTeams, schedules),
+    { document, kickoffText });
+  content.scrollTop = scroll;
 }
 
 function renderDrives(game) {
@@ -486,6 +604,21 @@ function renderDrives(game) {
       && !document.querySelector(".field-wrap").classList.contains("is-feed-delayed"),
     reducedMotion: reducedMotion.matches,
   });
+  const upcoming = kickoffCountdown(game) !== null;
+  document.querySelector("#favorite-upcoming").hidden = !upcoming;
+  document.querySelector("#drive-content").hidden = upcoming;
+  document.querySelector(".play-panel").setAttribute("aria-label", upcoming ? "Favorites upcoming games"
+    : game.sport === "basketball" ? "Basketball play-by-play" : "Drive history and play-by-play");
+  if (upcoming) {
+    document.querySelector("#plays-heading").textContent = "FAVORITES UPCOMING";
+    document.querySelector("#drive-current").hidden = true;
+    document.querySelector("#drive-title").hidden = true;
+    document.querySelector("#drive-summary").textContent = "";
+    document.querySelector("#drive-history").hidden = true;
+    renderedDriveId = renderedLastPlayId = null;
+    renderUpcomingFavorites();
+    return;
+  }
   const index = drives.indexOf(selected);
   const history = document.querySelector("#drive-history");
   const driveList = document.querySelector("#drive-list");
@@ -506,7 +639,7 @@ function renderDrives(game) {
     driveList.prepend(button);
   }
   document.querySelector("#drive-current").hidden = !selected || index === drives.length - 1;
-  document.querySelector("#plays-heading").textContent = selected
+  document.querySelector("#plays-heading").textContent = game.sport === "basketball" ? "PLAY-BY-PLAY" : selected
     ? index === drives.length - 1 ? (game.state === "live" ? "CURRENT DRIVE" : "LAST DRIVE") : "PREVIOUS DRIVE"
     : game.state === "final" ? "LAST PLAYS · COMPLETED GAME" : "RECENT PLAYS";
   const title = document.querySelector("#drive-title");
@@ -520,11 +653,17 @@ function renderDrives(game) {
   const browsingHistory = oldScroll > Math.max(0, list.offsetTop + list.offsetHeight - content.clientHeight) + 12;
   const newPlay = selected?.plays.at(-1)?.id !== renderedLastPlayId;
   list.replaceChildren();
-  for (const play of selected ? [...selected.plays].reverse() : game.plays ?? []) {
+  const plays = selected ? [...selected.plays].reverse()
+    : game.sport === "basketball" ? [...(game.plays ?? [])].reverse() : game.plays ?? [];
+  for (const play of plays) {
     const item = document.createElement("li");
     item.dataset.playId = play.id;
     const time = document.createElement("span");
-    time.textContent = `${play.period > 4 ? `OT${play.period - 4}` : `Q${play.period ?? "—"}`} · ${play.clock ?? "—"}${playDownDistance(play)}`;
+    const period = game.sport === "basketball" ? play.periodLabel?.toUpperCase()
+      ?? (game.league === "mens-college-basketball" ? play.period > 2 ? `OT${play.period - 2}` : `H${play.period ?? "—"}`
+        : play.period > 4 ? `OT${play.period - 4}` : `Q${play.period ?? "—"}`)
+      : play.period > 4 ? `OT${play.period - 4}` : `Q${play.period ?? "—"}`;
+    time.textContent = `${period} · ${play.clock ?? "—"}${game.sport === "basketball" ? "" : playDownDistance(play)}`;
     const text = document.createElement("span");
     const description = document.createElement("span");
     description.className = "play-description";
@@ -558,6 +697,7 @@ document.querySelector("#drive-current").addEventListener("click", () => {
   if (displayedGame) { updateField(displayedGame); renderDrives(displayedGame); }
 });
 reducedMotion.addEventListener("change", () => {
+  if (reducedMotion.matches) basketballShot.stop();
   if (displayedGame) renderDrives(displayedGame);
 });
 document.querySelector("#drive-list").addEventListener("click", (event) => {
@@ -607,7 +747,8 @@ function renderTeam(side, team, league) {
   document.querySelector(`#${side}-team`).dataset.teamId = team.id;
   document.querySelector(`#${side}-team`).classList.toggle("is-selected", team.id === selectedTeamId);
   const name = document.querySelector(`#${side}-name`);
-  name.textContent = league === "nfl" ? team.name ?? rankedName(team) : rankedName(team);
+  const basketball = league === "nba" || league === "mens-college-basketball";
+  name.textContent = league === "nfl" || basketball ? team.name ?? rankedName(team) : rankedName(team);
   name.title = team.rank ? team.rankSource ?? "ESPN event ranking" : "";
   const record = document.querySelector(`#${side}-record`);
   record.textContent = teamRecordLabel(team, league);
@@ -670,12 +811,13 @@ function renderLeaders(game, demo = false, hasNextMatchup = false) {
   if (!visible) return;
   const [away, home] = leaderCardTeams(game);
   for (const { category, leaders } of game.leaders ?? []) {
+    const basketball = game.sport === "basketball";
     const card = document.createElement("section");
     card.className = "leader-card";
     const label = document.createElement("h3");
     label.className = "leader-category";
-    label.textContent = { passingYards: "Passing", rushingYards: "Rushing",
-      receivingYards: "Receiving" }[category] ?? category;
+    label.textContent = (basketball ? { points: "Points", assists: "Assists", rebounds: "Rebounds" }
+      : { passingYards: "Passing", rushingYards: "Rushing", receivingYards: "Receiving" })[category] ?? category;
     card.setAttribute("aria-label", `${label.textContent} leaders`);
     card.append(label);
     for (const [side, team] of [away, home].entries()) {
@@ -708,16 +850,19 @@ function renderLeaders(game, demo = false, hasNextMatchup = false) {
       position.textContent = leader?.position ?? "";
       const attempts = document.createElement("span");
       attempts.className = "leader-metric";
-      attempts.textContent = leader?.attempts ?? "—";
+      attempts.textContent = basketball ? "" : leader?.attempts ?? "—";
       const yards = document.createElement("span");
       yards.className = "leader-metric";
-      yards.textContent = `${leader?.yards ?? leader?.value?.match(/\b(\d+)\s+YDS?\b/i)?.[1] ?? "—"} YDS`;
+      yards.textContent = basketball
+        ? `${leader?.displayValue ?? leader?.value ?? "—"} ${{ points: "PTS", assists: "AST", rebounds: "REB" }[category]}`
+        : `${leader?.yards ?? leader?.value?.match(/\b(\d+)\s+YDS?\b/i)?.[1] ?? "—"} YDS`;
       const touchdowns = document.createElement("span");
       touchdowns.className = "leader-metric";
-      touchdowns.textContent = `${leader?.touchdowns ?? "—"} TD`;
+      touchdowns.textContent = basketball ? leader?.summary ?? ""
+        : `${leader?.touchdowns ?? "—"} TD`;
       const extras = document.createElement("span");
       extras.className = "leader-extras";
-      extras.textContent = [leader?.interceptions > 0 ? `${leader.interceptions} INT` : null,
+      extras.textContent = basketball ? "" : [leader?.interceptions > 0 ? `${leader.interceptions} INT` : null,
         leader?.fumbles > 0 ? `${leader.fumbles} FUM` : null].filter(Boolean).join(" · ");
       yards.classList.add("leader-yards");
       const identity = document.createElement("div");
@@ -747,7 +892,7 @@ function updateGame(game, nextGame, demo = false) {
   lastGameState = game?.state ?? null;
   elements.gameClock.hidden = true;
   elements.gameClock.textContent = "";
-  elements.gameClock.ariaLabel = "Quarter and game clock";
+  elements.gameClock.ariaLabel = game?.sport === "basketball" ? "Period and game clock" : "Quarter and game clock";
   updatePossession(game);
   const featuredGame = watchedGame ? game : nextGame;
   document.querySelector(".next-label").textContent = watchedGame ? "MATCHUP" : "NEXT UP";
@@ -763,6 +908,9 @@ function updateGame(game, nextGame, demo = false) {
     renderedDriveId = null;
     renderedLastPlayId = null;
     document.querySelector("#drive-history").hidden = true;
+    document.querySelector("#favorite-upcoming").hidden = true;
+    document.querySelector("#drive-content").hidden = false;
+    document.querySelector("#plays-heading").textContent = "RECENT PLAYS";
     document.querySelector("#recent-plays").replaceChildren();
     elements.gameLabel.textContent = "SEASON SCHEDULE";
     elements.gameVenue.textContent = "No game is currently available";
@@ -784,8 +932,13 @@ function updateGame(game, nextGame, demo = false) {
   document.querySelector("#game-broadcast").textContent = game.broadcasts?.join(" / ") || "TBD";
 
   if (game.state === "live") {
-    const quarter = game.period === 2 && /end (?:of )?(?:quarter )?2|halftime|end of (?:the )?(?:2nd|second) quarter|end of half/i.test(game.status)
-      ? "HALFTIME" : game.period > 4 ? `OT${game.period - 4}` : game.period ? `Q${game.period}` : "LIVE";
+    const quarter = game.sport === "basketball"
+      ? /halftime/i.test(game.status) ? "HALFTIME"
+        : game.league === "mens-college-basketball" ? game.period > 2 ? `OT${game.period - 2}`
+          : game.period === 1 ? "1ST HALF" : game.period === 2 ? "2ND HALF" : "LIVE"
+          : game.period > 4 ? `OT${game.period - 4}` : game.period ? `Q${game.period}` : "LIVE"
+      : game.period === 2 && /end (?:of )?(?:quarter )?2|halftime|end of (?:the )?(?:2nd|second) quarter|end of half/i.test(game.status)
+        ? "HALFTIME" : game.period > 4 ? `OT${game.period - 4}` : game.period ? `Q${game.period}` : "LIVE";
     const period = document.createElement("span");
     period.className = "clock-period";
     period.textContent = quarter;
@@ -832,6 +985,10 @@ function updateCountdown() {
   document.querySelector(".score-readout").hidden = countdown !== null;
   // The surrounding score panel is a live region; do not announce every second.
   if (countdown !== null) document.querySelector("#kickoff-countdown-value").textContent = countdown;
+  if (displayedGame && document.querySelector("#favorite-upcoming").hidden !== (countdown === null)) {
+    renderDrives(displayedGame);
+    updateBallMarkers(displayedGame);
+  }
   if (displayedGame?.state === "live" && elements.gameClock.textContent.includes("HALFTIME")) {
     const remaining = halftimeCountdown(displayedGame);
     const clock = elements.gameClock.querySelector(".clock-time");
@@ -857,6 +1014,130 @@ let refreshing = false;
 let activeTeamKey = null;
 const watchParams = new URLSearchParams(location.search);
 const watchedGame = watchParams.has("game") ? { id: watchParams.get("game"), league: watchParams.get("league") } : null;
+let watchedGameHold = null;
+let favoriteHold = null;
+let autoSelectedGameId = null;
+
+function currentFavoriteStatus(payload, teams = favoriteTeams) {
+  if (!payload?.spotlight || !activeTeamKey) return null;
+  // Far-out selections can still have the previous final in the scoreboard
+  // spotlight. Only the automatically selected game can complete this slot.
+  if (autoSelectedGameId && String(payload.spotlight.id) !== autoSelectedGameId) return null;
+  return favoriteGameStatuses(teams, [{
+    league: payload.spotlight.league,
+    // The active team's spotlight carries the current game's state. Do not
+    // replace its just-final result with a much later schedule entry here.
+    games: [payload.spotlight],
+  }])[activeTeamKey] ?? null;
+}
+
+function updateFavoriteStatusFromPayload(payload) {
+  if (payload?.stale || !payload?.refreshedAt || Date.parse(payload.refreshedAt) < (favoriteStatusTimes[activeTeamKey] ?? 0)) return;
+  const status = currentFavoriteStatus(payload);
+  if (status) {
+    favoriteStatuses[activeTeamKey] = status;
+    favoriteStatusTimes[activeTeamKey] = Date.parse(payload.refreshedAt);
+    if (autoSelectedGameId) {
+      // Once the spotlight catches up, normal displayed-game tracking takes
+      // over; do not pin this game ID into subsequent weeks or reloads.
+      autoSelectedGameId = null;
+      const url = new URL(location.href);
+      url.searchParams.delete("autoGame");
+      history.replaceState(null, "", url.href);
+    }
+  }
+  if (lastPayload) lastPayload.favoriteGames = Object.values(favoriteStatuses).filter(Boolean);
+}
+
+function maybeAutoSelectFavorite() {
+  if (watchedGame || favoriteHold?.active || favoriteNavigationPending || !favoriteStatusesReady || favoriteTeams.length < 2 || !activeTeamKey) return;
+  const nextKey = selectFavoriteKey({
+    favorites: favoriteTeams,
+    gamesByFavorite: favoriteStatuses,
+    now: Date.now(),
+    currentKey: activeTeamKey,
+  });
+  if (!nextKey || nextKey === activeTeamKey) return;
+  const url = new URL(location.href);
+  url.searchParams.set("team", nextKey);
+  const nextGameId = favoriteStatuses[nextKey]?.id;
+  if (nextGameId) url.searchParams.set("autoGame", nextGameId);
+  else url.searchParams.delete("autoGame");
+  url.searchParams.delete("game");
+  url.searchParams.delete("league");
+  url.searchParams.delete("manual");
+  favoriteNavigationPending = true;
+  location.replace(url.href);
+}
+
+function setFavoriteTeams(teams) {
+  favoriteTeams = Array.isArray(teams) ? [...teams] : [];
+  favoriteRosterVersion++;
+  favoriteStatuses = {};
+  favoriteSchedulesByKey = {};
+  favoriteStatusTimes = {};
+  favoriteStatusDeadlines = {};
+  favoriteStatusesReady = false;
+  clearTimeout(favoriteStatusTimer);
+  if (lastPayload) lastPayload.favoriteGames = [];
+  renderUpcomingFavorites();
+  if (activeTeamKey) void refreshFavoriteStatuses(true);
+}
+
+async function refreshFavoriteStatuses() {
+  if (!favoriteTeams.length) {
+    favoriteStatusesReady = true;
+    return;
+  }
+  const version = favoriteRosterVersion;
+  if (favoriteStatusRunningVersion === version) return;
+  favoriteStatusRunningVersion = version;
+  const teams = [...favoriteTeams];
+  const due = teams.filter((team) => (favoriteStatusDeadlines[team.key] ?? 0) <= Date.now());
+  await Promise.all(due.map(async (team) => {
+    // Reserve this key before awaiting, including while other refreshes run.
+    favoriteStatusDeadlines[team.key] = Infinity;
+    try {
+      const response = await fetch(`/api/favorite-games?team=${encodeURIComponent(team.key)}`, {
+        cache: "no-store", signal: AbortSignal.timeout(60_000),
+      });
+      if (!response.ok) throw new Error("Favorite game status unavailable");
+      const slate = await response.json();
+      if (version !== favoriteRosterVersion) return;
+      const previous = favoriteSchedulesByKey[team.key];
+      if (!previous || !(Date.parse(previous.refreshedAt) > Date.parse(slate.refreshedAt))) {
+        favoriteSchedulesByKey[team.key] = { ...slate, games: slate.games ?? previous?.games };
+      }
+      renderUpcomingFavorites();
+      favoriteStatusDeadlines[team.key] = Math.max(Date.now() + 1000, Number(slate.nextRefreshAt) || Date.now() + 60_000);
+      const observed = Date.parse(slate.refreshedAt);
+      if (!slate.stale && Array.isArray(slate.games) && Number.isFinite(observed)
+          && observed >= (favoriteStatusTimes[team.key] ?? 0)) {
+        if (team.key === activeTeamKey) favoriteHold?.observeGames(slate.games);
+        // Retain the automatic target, or the displayed game's just-final
+        // transition, even when the schedule also contains a later game.
+        favoriteStatuses[team.key] = statusFromFavoriteSchedule(team, slate, favoriteStatuses[team.key], activeTeamKey, autoSelectedGameId);
+        favoriteStatusTimes[team.key] = observed;
+        if (favoriteStatusesReady) maybeAutoSelectFavorite();
+      }
+    } catch {
+      if (version === favoriteRosterVersion) {
+        favoriteStatusDeadlines[team.key] = Date.now() + 60_000;
+        favoriteSchedulesByKey[team.key] = { ...favoriteSchedulesByKey[team.key], stale: true };
+        renderUpcomingFavorites();
+      }
+    }
+  }));
+  if (favoriteStatusRunningVersion === version) favoriteStatusRunningVersion = null;
+  if (version !== favoriteRosterVersion) return;
+  favoriteStatusesReady = true;
+  updateFavoriteStatusFromPayload(lastPayload);
+  maybeAutoSelectFavorite();
+  clearTimeout(favoriteStatusTimer);
+  const deadline = Math.min(...teams.map((team) => favoriteStatusDeadlines[team.key] ?? Date.now() + 60_000));
+  favoriteStatusTimer = setTimeout(() => void refreshFavoriteStatuses(), Math.max(1000, deadline - Date.now()));
+}
+
 async function refreshScoreboard() {
   if (refreshing) return;
   refreshing = true;
@@ -871,6 +1152,13 @@ async function refreshScoreboard() {
     if (!response.ok) throw new Error(payload.error ?? "Score feed request failed");
 
     lastPayload = payload;
+    if (watchedGame) {
+      watchedGameHold?.observe(payload);
+    } else {
+      favoriteHold?.observe(payload);
+      updateFavoriteStatusFromPayload(payload);
+      maybeAutoSelectFavorite();
+    }
     document.querySelector(".field-wrap").classList.toggle("is-feed-delayed", Boolean(payload.stale || payload.gamecastUnavailable));
     updateBrand(payload);
     updateGame(ballPositionTracker.observe(payload), payload.nextGame);
@@ -1035,6 +1323,9 @@ async function startCountdownDemo() {
       selectedTeam: { ...frame.spotlight.selectedTeam, score: null },
       opponent: { ...frame.spotlight.opponent, score: null },
     };
+    const key = `${game.league}:${game.selectedTeam.id}`;
+    favoriteTeams = [{ ...frame.team, key }];
+    favoriteSchedulesByKey = { [key]: { games: [game] } };
     updateBrand(frame);
     document.title = `Countdown Preview · ${frame.team.name} Football Scoreboard`;
     updateGame(game, game);
@@ -1127,14 +1418,44 @@ if (demo === "drive") {
 } else if (demo === "celebrations") {
   startCelebrationDemo();
 } else {
-  activeTeamKey = await startTeamPicker({ temporary: Boolean(watchedGame) });
+  let holdStorage;
+  try { holdStorage = sessionStorage; } catch { /* The hold still works without storage. */ }
+  if (watchedGame) {
+    try { holdStorage?.removeItem(FAVORITE_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
+    watchedGameHold = createWatchedGameHold({ watchedGame, storage: holdStorage, onExpire: () => {
+      if (favoriteNavigationPending) return;
+      favoriteNavigationPending = true;
+      location.replace(watchedGameReturnUrl(location.href));
+    } });
+    watchedGameHold.start();
+  } else {
+    try { holdStorage?.removeItem(WATCHED_GAME_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
+  }
+  activeTeamKey = await startTeamPicker({ temporary: Boolean(watchedGame), onFavoritesChange: setFavoriteTeams });
+  if (!watchedGame && watchParams.get("team") === activeTeamKey) autoSelectedGameId = watchParams.get("autoGame");
+  if (!watchedGame && activeTeamKey) {
+    const selected = watchParams.get("manual") === "1" && watchParams.get("team") === activeTeamKey;
+    favoriteHold = createFavoriteHold({ favoriteKey: activeTeamKey, selected, storage: holdStorage, onExpire: maybeAutoSelectFavorite });
+    if (selected) {
+      const url = new URL(location.href);
+      url.searchParams.delete("manual");
+      history.replaceState(null, "", url.href);
+    }
+    favoriteHold.start();
+  }
   const browse = document.querySelector("#browse-games");
-  browse.href = `/games?league=${watchedGame?.league === "nfl" || (!watchedGame && activeTeamKey?.startsWith("nfl:")) ? "nfl" : "college-football"}`;
-  const polling = createRefreshLoop({ refresh: refreshScoreboard, getPayload: () => lastPayload });
+  const activeLeague = watchedGame?.league ?? activeTeamKey?.split(":")[0];
+  browse.href = `/games?league=${["nba", "mens-college-basketball"].includes(activeLeague)
+    ? activeLeague : activeLeague === "nfl" ? "nfl" : "college-football"}`;
+  void refreshFavoriteStatuses();
+  const polling = createRefreshLoop({
+    refresh: refreshScoreboard,
+    getPayload: () => lastPayload && { ...lastPayload, favoriteGames: Object.values(favoriteStatuses).filter(Boolean) },
+  });
   elements.refreshButton.addEventListener("click", polling.refreshNow);
   polling.start();
   window.setInterval(updateCountdown, 1000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) { updateCountdown(); polling.refreshNow(); }
+    if (!document.hidden) { updateCountdown(); polling.refreshNow(); void refreshFavoriteStatuses(); }
   });
 }

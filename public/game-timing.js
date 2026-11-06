@@ -39,9 +39,11 @@ export function needsRapidRefresh(payload, now = Date.now()) {
 /** Wake at the countdown/pregame boundary, even if the last result is still featured. */
 export function nextRefreshDelay(payload, now = Date.now()) {
   let delay = needsRapidRefresh(payload, now) ? LIVE_POLL_MS : NORMAL_POLL_MS;
-  for (const game of [payload?.spotlight, payload?.nextGame]) {
+  for (const game of [payload?.spotlight, payload?.nextGame, ...(payload?.favoriteGames ?? [])]) {
     if (game?.state !== "scheduled") continue;
-    for (const window of [COUNTDOWN_WINDOW_MS, PREGAME_WINDOW_MS]) {
+    const windows = game === payload?.spotlight || game === payload?.nextGame
+      ? [COUNTDOWN_WINDOW_MS, PREGAME_WINDOW_MS] : [COUNTDOWN_WINDOW_MS];
+    for (const window of windows) {
       const untilBoundary = kickoffTime(game) - Number(now) - window;
       if (untilBoundary > 0) delay = Math.min(delay, untilBoundary);
     }

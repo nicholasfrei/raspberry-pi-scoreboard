@@ -3,6 +3,9 @@ export function teamRecordLabel(team, league) {
   if (league === "nfl") {
     return team.divisionStanding ? `${overall} · ${team.divisionStanding}` : overall;
   }
+  if (league === "nba") {
+    return team.conferenceStanding ? `${overall} · ${team.conferenceStanding}` : overall;
+  }
   const conference = team.record?.conference;
   return conference ? `${overall} (${conference} ${team.conferenceName ?? "Conf."})` : overall;
 }

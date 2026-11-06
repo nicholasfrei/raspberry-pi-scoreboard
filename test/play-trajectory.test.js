@@ -715,7 +715,8 @@ test("unknown, penalized, nullified and change-of-possession results do not draw
 
 test("all recorded games use reported incompletion spots, never an invented target", () => {
   const root = new URL("./fixtures/games/", import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)));
+  const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)))
+    .filter((entry) => ["nfl", "college-football"].includes(entry.league));
   // Independently transcribed from the saved play text, not the production parser.
   const aliases = { "251": ["TEXAS", "UT"], "130": "U-M", "245": ["TAM", "A&M"], "2633": ["UTK", "TEN"],
     "2579": "USC", "238": "VANDY", "221": "PIT", "2390": ["CANES", "UM"],
@@ -759,7 +760,8 @@ test("all recorded games use reported incompletion spots, never an invented targ
 
 test("full-game pass audit separates college caught-at spots from NFL structured YAC and schematic misses", () => {
   const root = new URL("./fixtures/games/", import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)));
+  const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)))
+    .filter((entry) => ["nfl", "college-football"].includes(entry.league));
   const aliases = { "251": ["TEXAS", "UT"], "130": "U-M", "245": ["TAM", "A&M"], "2633": ["UTK", "TEN"],
     "2579": "USC", "238": "VANDY", "221": "PIT", "2390": ["CANES", "UM"],
     "254": "UTA", "68": "BSU", "164": "RU", "242": "RIC", "2649": "TOLEDO",
@@ -836,7 +838,8 @@ test("full-game pass audit separates college caught-at spots from NFL structured
 
 test("saved games route confirmed punts to the receiving spot and ordinary field goals to the back end zone", () => {
   const root = new URL("./fixtures/games/", import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)));
+  const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)))
+    .filter((entry) => ["nfl", "college-football"].includes(entry.league));
   let punts = 0;
   let puntReturns = 0;
   let fieldGoals = 0;
@@ -924,7 +927,8 @@ test("saved games route confirmed punts to the receiving spot and ordinary field
 
 test("saved games separate interception flight, confirmed returns, touchbacks and invalid revisions", () => {
   const root = new URL("./fixtures/games/", import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)));
+  const manifest = JSON.parse(readFileSync(new URL("manifest.json", root)))
+    .filter((entry) => ["nfl", "college-football"].includes(entry.league));
   // Match text-side aliases independently of the production parser.
   const aliases = { "251": ["TEXAS", "UT"], "130": "U-M", "245": ["TAM", "A&M"], "2579": "USC",
     "164": "RU", "239": "BU", "193": "MIAMI", "238": "VANDY", "2655": "TLN", "2636": "TSA", "145": "OM", "33": "BLT", "5": "CLV",

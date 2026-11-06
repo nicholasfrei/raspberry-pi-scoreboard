@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { browseGames, createGameBrowser } from "../src/game-browser.js";
+import { browseGames, createGameBrowser, gameDate, isValidGameDate } from "../src/game-browser.js";
 import { startTeamPicker } from "../public/team-picker.js";
 import { readFile } from "node:fs/promises";
 
@@ -13,6 +13,7 @@ test("scores navigation has no decorative arrows and uses a compact, single-titl
   assert.doesNotMatch(page + script, /↗|←|game-card-arrow|AROUND THE LEAGUE/);
   assert.equal((page.match(/id="games-title"/g) ?? []).length, 1);
   assert.match(page, /<h1 id="games-title">/);
+  assert.match(page, /<h1 id="games-title">College football scores<\/h1>/);
   assert.match(page, /id="games-week-toggle"[^>]*aria-controls="games-week-menu" aria-expanded="false"/);
   assert.match(page, /id="games-week-options"[^>]*role="group" aria-label="Scores weeks"/);
   assert.match(styles, /\.games-heading\s*\{[^}]*gap: 12px;/);
@@ -37,6 +38,58 @@ test("college shows either ranked competitor, excludes sentinels, and sorts all 
     event("2", "2026-10-31T19:00Z", [null, 99]), { id: "broken" }] };
   assert.deepEqual(browseGames(payload, "college-football").map((game) => game.id), ["1", "3"]);
   assert.deepEqual(browseGames(payload, "nfl").map((game) => game.id), ["1", "2", "3"]);
+});
+
+test("NCAAM shows ranked matchups while NBA shows the full date slate", () => {
+  const payload = { events: [event("3", "2026-11-06T23:00Z", [1, 99]),
+    event("1", "2026-11-06T16:00Z", [99, 25]), event("2", "2026-11-06T19:00Z", [null, 99])] };
+  assert.deepEqual(browseGames(payload, "mens-college-basketball").map((game) => game.id), ["1", "3"]);
+  assert.deepEqual(browseGames(payload, "nba").map((game) => game.id), ["1", "2", "3"]);
+});
+
+test("basketball dates follow the scoreboard timezone, validate calendar days, and cache by date", async () => {
+  let time = Date.parse("2026-11-07T05:30:00Z"); // November 6 in Chicago.
+  const calls = [];
+  const browser = createGameBrowser({ now: () => time, timeZone: "America/Chicago", fetchImpl: async (url) => {
+    calls.push(new URL(url));
+    return { ok: true, json: async () => ({ events: [], season: { year: 2027 } }) };
+  } });
+  assert.equal(gameDate(time, "America/Chicago"), "20261106");
+  assert.equal(isValidGameDate("20260229"), false);
+  assert.equal(isValidGameDate("20240229"), true);
+  assert.equal(isValidGameDate("20261106x"), false);
+  const current = await browser.list("nba");
+  assert.equal(current.date, "20261106");
+  assert.equal(current.currentDate, "20261106");
+  assert.equal(calls[0].searchParams.get("dates"), "20261106");
+  await browser.list("nba", null, { date: "20261105" });
+  assert.equal(calls[1].searchParams.get("dates"), "20261105");
+  time = Date.parse("2026-11-07T06:30:00Z"); // Chicago date has advanced.
+  assert.equal((await browser.list("nba")).date, "20261107");
+  assert.equal(calls.length, 3, "today's cache cannot cross midnight");
+  assert.throws(() => browser.list("nba", null, { date: "20260229" }), /Invalid game date/);
+  assert.throws(() => browser.list("nfl", null, { date: "20261106" }), /Invalid game date/);
+});
+
+test("favorite status slate includes unranked college games without per-team feeds", async () => {
+  let calls = 0, now = 0;
+  const browser = createGameBrowser({ now: () => now, fetchImpl: async (url) => {
+    calls++;
+    assert.match(url, /college-football\/scoreboard\?limit=1000$/);
+    return { ok: true, json: async () => ({ events: [event("unranked", "2026-10-31T16:00Z")] }) };
+  } });
+  const options = { includeUnranked: true, ttlMs: 5 * 60_000 };
+  const slate = await browser.list("college-football", null, options);
+  assert.deepEqual(slate.games.map((game) => game.id), ["unranked"]);
+  assert.equal(calls, 1);
+  now = 4 * 60_000;
+  await browser.list("college-football", null, options);
+  assert.equal(calls, 1, "favorite status uses a five-minute shared server cache");
+  now = 5 * 60_000 + 1;
+  await browser.list("college-football", null, options);
+  assert.equal(calls, 2);
+  assert.throws(() => browser.list("nfl", null, { includeUnranked: true }), /Unranked games/);
+  assert.throws(() => browser.list("college-football", 4, { includeUnranked: true }), /Unranked games/);
 });
 
 test("list feeds are league-isolated, deduplicated and fall back to stale scores", async () => {
@@ -117,7 +170,7 @@ test("a dashboard game includes its own matchup predictor even without a next ga
 
 test("bad leagues, game IDs and mismatched summaries never load an unrelated game", async () => {
   const browser = createGameBrowser({ fetchImpl: async () => ({ ok: true, json: async () => ({ header: { id: "999" } }) }) });
-  assert.throws(() => browser.list("nba"));
+  assert.throws(() => browser.list("mlb"));
   assert.throws(() => browser.watch("nfl", "../123"));
   await assert.rejects(browser.watch("nfl", "123"), /Mismatched game/);
 });
@@ -161,9 +214,9 @@ test("temporary watching preserves saved favorites and selection; favorite links
     assert.deepEqual(writes, [], "opening a temporary game must never persist selection or favorites");
     assert.equal(nodes.get("#team-picker-toggle").children[0].textContent, "Longhorns");
     assert.equal(nodes.get("#team-picker-toggle").attributes["aria-current"], undefined);
-    const links = nodes.get("#team-picker").children.map((item) => item.children[0]);
+    const links = nodes.get("#team-picker").children.map((item) => item.children.find((child) => child.className === "favorite-team"));
     assert.ok(links.every((link) => !link.attributes["aria-current"]));
-    assert.equal(links[0].href, "/?team=nfl%3Adal", "favorite navigation must drop the temporary game");
+    assert.equal(links[0].href, "/?team=nfl%3Adal&manual=1", "favorite navigation must drop the temporary game and start a manual hold");
     links[0].listeners.click[0]({});
     assert.deepEqual(writes, [["scoreboard-favorite", "nfl:dal"]]);
   } finally {

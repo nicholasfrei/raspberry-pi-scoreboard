@@ -45,6 +45,40 @@ test("subdivision metadata resolves the conference parent and prefers provider a
     "https://example.test/current-big12.png");
 });
 
+test("current schedule metadata resolves conference membership when team metadata only identifies FBS", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push(url);
+    if (url.endsWith("/teams/254/schedule")) {
+      assert.equal(options.headers["user-agent"], "FootballScoreboard/0.3 (personal display)");
+      return response({ team: { id: "254", groups: { id: "151", parent: { id: "80" } } } });
+    }
+    if (url.endsWith("/teams/254")) {
+      return response({ team: { ...utah, groups: { id: "80", isConference: false, parent: { id: "90" } } } });
+    }
+    if (url.endsWith("/groups/90")) return response({ ...group("90", "Division I"), isConference: false });
+    if (url.endsWith("/groups/151")) return response({
+      id: "151", name: "American Conference", abbreviation: "American", shortName: "American", isConference: true,
+    });
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+  const conference = await getFieldConference(game, { fetchImpl });
+  assert.deepEqual(conference, {
+    id: "151",
+    name: "American",
+    logos: [
+      "https://a.espncdn.com/i/teamlogos/ncaa_conf/500/151.png",
+      "https://a.espncdn.com/i/teamlogos/ncaa_conf/500-dark/151.png",
+    ],
+  });
+  assert.ok(calls.includes("https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/254/schedule"));
+  assert.ok(calls.includes("https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/groups/151"));
+  assert.ok(conference.logos.every((logo) => !logo.includes("/254.png")), "only conference CDN marks are used");
+  const callCount = calls.length;
+  assert.deepEqual(await getFieldConference(game, { fetchImpl }), conference);
+  assert.equal(calls.length, callCount, "team, membership, and conference lookups are cached");
+});
+
 test("NFL, independents, absent affiliations and invalid groups never invent a conference mark", async () => {
   assert.equal(await getFieldConference({ ...game, league: "nfl" }, {
     fetchImpl: () => { throw new Error("NFL must not load college conferences"); },

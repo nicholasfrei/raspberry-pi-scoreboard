@@ -17,7 +17,8 @@ export function teamBrand(team, league = "college-football") {
   // ESPN IDs are league-local: NFL 8 is Detroit, not Arkansas.
   const override = league === "college-football" ? BRANDS[String(team.id)] : null;
   const location = team.location ?? team.shortDisplayName ?? team.abbreviation ?? "Team";
-  // Use one provider-backed order everywhere: color, dark, then remaining art.
+  // Keep the field's established color-first order. Scoreboard surfaces can
+  // separately prefer the provider's dark artwork for contrast.
   // Only use URLs returned by the provider; never guess filenames from a name.
   const images = team.logos ?? [];
   const validLogo = (url) => typeof url === "string" && (url.startsWith("/assets/") || url.startsWith("https://"));
@@ -32,13 +33,15 @@ export function teamBrand(team, league = "college-football") {
   ].filter(validLogo))];
   const brand = {
     location,
-    mascot: team.name ?? team.displayName?.replace(`${location} `, "") ?? "Football",
+    mascot: team.name ?? team.displayName?.replace(`${location} `, "")
+      ?? (league === "nba" || league === "mens-college-basketball" ? "Basketball" : "Football"),
     color: hex(team.color, "#222222"),
     alternateColor: hex(team.alternateColor, "#FFFFFF"),
     ...override,
     logo: logos[0] ?? null,
     logos,
     defaultLogo,
+    darkLogo,
   };
   return brand;
 }

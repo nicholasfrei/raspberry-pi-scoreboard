@@ -56,10 +56,11 @@ function normalizeGame(event, { teamId = "8", league = "college-football" } = {}
   return {
     id: String(event.id ?? ""),
     league,
+    ...(league === "nba" || league === "mens-college-basketball" ? { sport: "basketball" } : {}),
     kickoffAt: event.date ?? null,
     timeTbd: event.timeValid === false || /TBD/i.test(statusType.detail ?? ""),
     neutralSite: competition.neutralSite ?? false,
-    name: event.name ?? "Football",
+    name: event.name ?? (league === "nba" || league === "mens-college-basketball" ? "Basketball" : "Football"),
     state,
     status: statusType.detail ?? statusType.shortDetail ?? statusType.description ?? "Status unavailable",
     clock: status.displayClock ?? null,
@@ -105,7 +106,8 @@ export function selectScoreboard(payload, now = new Date(), { teamId = "8", leag
   return {
     team: {
       id: teamId,
-      name: payload?.team?.displayName ?? spotlight?.selectedTeam.name ?? "Football",
+      name: payload?.team?.displayName ?? spotlight?.selectedTeam.name
+        ?? (league === "nba" || league === "mens-college-basketball" ? "Basketball" : "Football"),
       abbreviation: payload?.team?.abbreviation ?? spotlight?.selectedTeam.abbreviation ?? "",
       ...teamBrand({ ...payload?.team, id: teamId }, league),
       record: payload?.team?.recordSummary ?? null,

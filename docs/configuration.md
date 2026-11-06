@@ -30,9 +30,15 @@ Supported ESPN URL paths:
 - `college-football/team/_/id/<id>/<slug>`
 - `nfl/team/_/name/<abbreviation>/<slug>`
 - `nfl/team/_/id/<id>/<slug>`
+- `nba/team/_/name/<abbreviation>/<slug>` or `nba/team/_/id/<id>/<slug>`
+- `mens-college-basketball/team/_/id/<id>/<slug>`
 
-The descriptive slug is optional. Schedule pages, Gamecast links, and other
-sports are not supported configuration inputs.
+The descriptive slug is optional. Schedule pages and Gamecast links are not
+supported configuration inputs. NBA and men's college basketball teams can be
+searched and added from the team picker; they can also be configured as
+`teamUrl` entries in the `favorites` array. The NCAAM · FBS search tab includes
+basketball teams from schools in the football FBS division. The bundled
+favorites remain NFL and NCAAF.
 
 The selected team controls the accent color, league, game selection, predictor
 percentages, and highlight previews. The field always uses the
@@ -48,6 +54,15 @@ The menu scrolls when there are more favorites than fit. The selected team is
 highlighted; a temporarily watched game does not change saved favorites. If you
 remove the active favorite, its game stays on screen and the selector shows the
 first remaining favorite until you choose another team.
+
+A game chosen from Scores stays on screen through its scheduled and live states,
+even when a favorite would otherwise be selected automatically. Once a fresh
+feed reports that game as final, a 60-minute timer starts. When it expires, the
+display returns to the saved favorites and automatic selection resumes. The
+timer continues across page reloads in the same browser tab, even if the feed
+later becomes unavailable. Selecting a favorite manually exits the watched game
+earlier. Choosing an already-final game starts the same 60-minute timer when its
+final status is confirmed.
 
 Edit the optional `favorites` array in `config.json` to add, remove, or reorder
 teams. Each entry only needs `teamUrl`; names, mascot labels, and logos are

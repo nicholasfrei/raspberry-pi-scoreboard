@@ -240,7 +240,8 @@ test("the broadcast layout preserves the boxed channel, full drive list, and com
   assert.doesNotMatch(html, /field-heading|field-direction|field-legend|field-drive-caption|THE FIELD/);
   assert.doesNotMatch(source, /#field-direction/);
   assert.match(css, /\.footer-bar\s*\{[^}]*flex: 1 0 0;/);
-  assert.match(source, /for \(const play of selected \? \[\.\.\.selected\.plays\]\.reverse\(\)/);
+  assert.match(source, /const plays = selected \? \[\.\.\.selected\.plays\]\.reverse\(\)/);
+  assert.match(source, /game\.sport === "basketball" \? \[\.\.\.\(game\.plays \?\? \[\]\)\]\.reverse\(\)/);
   for (const metric of ["attempts", "yards", "touchdowns", "interceptions", "fumbles"]) {
     assert.ok(source.includes(`leader?.${metric}`), `${metric} remains in the game-leader renderer`);
   }

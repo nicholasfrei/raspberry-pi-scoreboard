@@ -7,7 +7,8 @@ import { enrichGame } from "../src/gamecast.js";
 import { createHighlightTracker, highlightDetail } from "../public/highlights.js";
 
 const root = new URL("./fixtures/games/", import.meta.url);
-const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
+const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"))
+  .filter((entry) => ["nfl", "college-football"].includes(entry.league));
 const games = await Promise.all(manifest.map(async (entry) => {
   const summary = JSON.parse(gunzipSync(await readFile(new URL(entry.file, root))));
   const plays = [...new Map([...(summary.drives?.previous ?? []), summary.drives?.current].filter(Boolean)

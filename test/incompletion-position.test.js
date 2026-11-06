@@ -110,7 +110,8 @@ test("live situations, penalty enforcement and fourth-down possession changes re
 
 test("all ordinary incompletions with trustworthy starts stay at their scrimmage spot", async () => {
   const root = new URL("fixtures/games/", import.meta.url);
-  const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
+  const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"))
+    .filter((entry) => ["nfl", "college-football"].includes(entry.league));
   let checked = 0;
   for (const entry of manifest) {
     const saved = JSON.parse(gunzipSync(await readFile(new URL(entry.file, root))));

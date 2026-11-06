@@ -48,13 +48,23 @@ uniformly for preview.
 - **Pregame and between-game views:** the most recent result, next matchup,
   available ESPN win-chance estimates, and a ticking `HH:MM:SS` countdown during
   the final 24 hours before kickoff.
-- **Team selection:** configurable NFL and NCAA favorites, with touchscreen
-  controls and browser-local persistence.
+- **Team selection:** configurable NFL and NCAAF favorites, with touchscreen
+  controls and browser-local persistence. NBA and men's college basketball can
+  also be configured directly in JSON. Ordered favorites rotate automatically:
+  a game is promoted in its final 24 hours, stays up live, and advances by
+  kickoff after it finishes; after the slate, the first favorite returns. A
+  manually selected favorite stays selected until its game is confirmed final
+  and another 60 minutes have passed, then automatic rotation resumes.
 - **Scores browser:** NFL games and the NCAAF Top 25 slate, ordered by kickoff
   time and refreshed every 20 seconds. Watch another game without changing
-  saved favorites.
+  saved favorites. The selected game stays on screen until 60 minutes after it
+  is confirmed final, then automatic favorite selection resumes.
 - **Recorded-game demos:** step through bundled NFL and college games to
   inspect scores, penalties, field position, and highlight behavior.
+- **Basketball support:** search and add NBA or NCAAM · FBS teams, or configure
+  basketball favorites directly. Schedules, summaries, play-by-play, and
+  points/assists/rebounds leaders normalize to the scoreboard model; basketball
+  games use a court view. The bundled favorites remain football teams.
 
 The dashboard polls every **10 seconds** from five minutes before kickoff through
 the game, and every **five minutes** otherwise. Feed latency can vary. The field
@@ -141,10 +151,17 @@ and alternate ports.
 ### Using the display
 
 - **Switch or manage favorites:** tap the current team button, then choose a
-  favorite. Use the find-teams icon to browse NFL, NCAAF FBS, or NCAAF FCS teams
-  and add favorites on this device. Hold a favorite for **1.5 seconds** to reveal
+  favorite. Use the find-teams icon to browse NFL, NCAAF · FBS, NCAAF · FCS,
+  NBA, or NCAAM · FBS teams and add favorites on this device. The NCAAM · FBS
+  tab contains basketball teams from schools in the football FBS division.
+  Hold a favorite for **1.5 seconds** to reveal
   its remove button, then tap **Done**. **Edit favorites** in the team dialog
   supports keyboard users. `config.json` seeds favorites for new browsers.
+  Automatic rotation discovers each favorite's games from its team schedule,
+  shared in a server-side cache across displays. Status checks run every six
+  hours when no game is near, every 15 minutes within 24 hours, and every
+  minute from five minutes before kickoff through live play. Detailed game
+  feeds are fetched only for the displayed game. Provider latency can vary.
 - **Watch another game:** choose **Scores** beside the game status, then select
   a matchup. Use **Back** to leave the scores page, or select a favorite to
   restore your team view without changing saved favorites.

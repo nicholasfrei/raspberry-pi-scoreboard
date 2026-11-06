@@ -3,15 +3,24 @@ export function selectedFavorite({ teams, defaultKey }, requested, remembered) {
   return [requested, remembered, defaultKey].find((key) => keys.has(key));
 }
 
+function favoriteLeague(key) {
+  return ({
+    nfl: "NFL",
+    "college-football": "NCAAF",
+    nba: "NBA",
+    "mens-college-basketball": "NCAAM",
+  })[String(key).split(":", 1)[0]] ?? "";
+}
+
 /** A navigation starts a fresh view: no old game's scores, animations or requests. */
-export function renderTeamPicker(container, catalog, activeKey, { document, remember = () => {}, onRemove, onEdit, editing = false, isEditing = () => editing }) {
+export function renderTeamPicker(container, catalog, activeKey, { document, remember = () => {}, onRemove, onEdit, onReorder, editing = false, isEditing = () => editing }) {
   container.replaceChildren();
   container.hidden = onRemove ? catalog.teams.length === 0 : catalog.teams.length < 2;
   for (const team of catalog.teams) {
     const link = document.createElement("a");
     link.className = "favorite-team";
     link.draggable = false;
-    link.href = `/?team=${encodeURIComponent(team.key)}`;
+    link.href = `/?team=${encodeURIComponent(team.key)}&manual=1`;
     link.title = team.name;
     link.setAttribute("aria-label", `Show ${team.name}`);
     if (team.key === activeKey) link.setAttribute("aria-current", "page");
@@ -26,13 +35,30 @@ export function renderTeamPicker(container, catalog, activeKey, { document, reme
     const label = document.createElement("span");
     label.textContent = team.mascot;
     link.append(label);
+    const league = favoriteLeague(team.key);
+    if (league) {
+      const leagueLabel = document.createElement("span");
+      leagueLabel.className = "favorite-league";
+      leagueLabel.textContent = `· ${league}`;
+      link.append(leagueLabel);
+    }
+    link.setAttribute("aria-label", `Show ${team.name} · ${league || "team"}`);
     link.addEventListener("click", (event) => {
       if (isEditing()) { event.preventDefault(); return; }
       remember(team.key);
     });
     if (onRemove) {
       const item = document.createElement("div");
-      item.className = "favorite-item";
+      item.className = `favorite-item${editing ? " favorite-item-editing" : ""}`;
+      item.favoriteKey = team.key;
+      const dragHandle = document.createElement("button");
+      dragHandle.type = "button";
+      dragHandle.className = "favorite-drag-handle";
+      dragHandle.hidden = !editing;
+      dragHandle.title = `Reorder ${team.name}`;
+      dragHandle.setAttribute("aria-label", `Drag to reorder ${team.name}`);
+      dragHandle.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6" cy="4" r="1.5"/><circle cx="14" cy="4" r="1.5"/><circle cx="6" cy="10" r="1.5"/><circle cx="14" cy="10" r="1.5"/><circle cx="6" cy="16" r="1.5"/><circle cx="14" cy="16" r="1.5"/></svg>';
+      item.append(dragHandle);
       item.append(link);
       const remove = document.createElement("button");
       remove.type = "button";
@@ -43,9 +69,66 @@ export function renderTeamPicker(container, catalog, activeKey, { document, reme
       remove.addEventListener("click", () => onRemove(team.key));
       item.append(remove);
       bindFavoriteHold(link, onEdit);
+      bindFavoriteReorder(item, dragHandle, { editing: () => isEditing(), onReorder: () => {
+        const orderedKeys = Array.from(container.children, (child) => child.favoriteKey);
+        onReorder?.(orderedKeys);
+      } });
       container.append(item);
     } else container.append(link);
   }
+}
+
+function bindFavoriteReorder(item, handle, { editing, onReorder }) {
+  let pointerId = null;
+  let originY = 0;
+  let dragging = false;
+  let container;
+  let originalOrder;
+
+  handle.addEventListener("pointerdown", (event) => {
+    if (pointerId !== null || !editing() || event.button !== 0 || event.isPrimary === false) return;
+    event.preventDefault();
+    pointerId = event.pointerId;
+    originY = event.clientY;
+    dragging = false;
+    container = item.parentElement;
+    originalOrder = Array.from(container.children);
+    // Capture on the stationary list: moving a captured handle's row with
+    // insertBefore disconnects it and can lose the rest of the pointer stream.
+    container.addEventListener("pointermove", move);
+    container.addEventListener("pointerup", finish);
+    container.addEventListener("pointercancel", finish);
+    container.addEventListener("lostpointercapture", finish);
+    container.setPointerCapture(pointerId);
+  });
+  const move = (event) => {
+    if (pointerId !== event.pointerId || !editing()) return;
+    if (!dragging && Math.abs(event.clientY - originY) > 6) {
+      dragging = true;
+      item.classList.add("favorite-item-dragging");
+    }
+    if (!dragging) return;
+    event.preventDefault();
+    const siblings = Array.from(container.children).filter((child) => child !== item);
+    const next = siblings.find((sibling) => {
+      const bounds = sibling.getBoundingClientRect();
+      return event.clientY < bounds.top + bounds.height / 2;
+    }) ?? null;
+    if (item.nextSibling !== next) container.insertBefore(item, next);
+  };
+  const finish = (event) => {
+    if (pointerId !== event.pointerId) return;
+    const releasedId = pointerId;
+    pointerId = null;
+    dragging = false;
+    item.classList.remove("favorite-item-dragging");
+    container.removeEventListener("pointermove", move);
+    container.removeEventListener("pointerup", finish);
+    container.removeEventListener("pointercancel", finish);
+    container.removeEventListener("lostpointercapture", finish);
+    if (container.hasPointerCapture(releasedId)) container.releasePointerCapture(releasedId);
+    if (originalOrder.some((child, index) => container.children[index] !== child)) onReorder();
+  };
 }
 
 export function renderFavoriteToggle(button, teams, activeKey, { document, temporary = false }) {
@@ -116,7 +199,7 @@ export function bindFavoriteHold(link, onHold, { setTimer = setTimeout, clearTim
 export function restoreFavorites(saved, catalog) {
   try {
     const teams = JSON.parse(saved);
-    if (Array.isArray(teams) && teams.every((team) => team && /^(nfl|college-football):[a-z0-9]+$/.test(team.key)
+    if (Array.isArray(teams) && teams.every((team) => team && /^(nfl|college-football|nba|mens-college-basketball):[a-z0-9]+$/.test(team.key)
       && typeof team.name === "string" && typeof team.mascot === "string"
       && (!team.logo || /^https:\/\//.test(team.logo)))) {
       return [...new Map(teams.map((team) => [team.key, team])).values()];
@@ -131,7 +214,15 @@ export function filterTeams(teams, query, league = "") {
     && words.every((word) => `${team.name} ${team.mascot} ${team.abbreviation ?? ""}`.toLowerCase().includes(word)));
 }
 
-export async function startTeamPicker({ temporary = false } = {}) {
+export const teamSearchTabs = {
+  nfl: { label: "NFL", query: "league=nfl" },
+  fbs: { label: "NCAAF · FBS", query: "league=college-football&division=fbs" },
+  fcs: { label: "NCAAF · FCS", query: "league=college-football&division=fcs" },
+  nba: { label: "NBA", query: "league=nba" },
+  ncaam: { label: "NCAAM · FBS", query: "league=mens-college-basketball&division=fbs" },
+};
+
+export async function startTeamPicker({ temporary = false, onFavoritesChange = () => {} } = {}) {
   const requested = new URLSearchParams(location.search).get("team");
   const container = document.querySelector("#team-picker");
   const toggle = document.querySelector("#team-picker-toggle");
@@ -146,6 +237,7 @@ export async function startTeamPicker({ temporary = false } = {}) {
       saved = localStorage.getItem("scoreboard-favorites");
     } catch { /* Storage may be disabled. */ }
     let teams = restoreFavorites(saved, catalog);
+    onFavoritesChange(teams);
     const activeKey = selectedFavorite({ teams, defaultKey: teams[0]?.key ?? catalog.defaultKey }, requested, remembered);
     const remember = (key) => { try { localStorage.setItem("scoreboard-favorite", key); } catch { /* Still allow navigation. */ } };
     if (!temporary) remember(activeKey);
@@ -157,10 +249,12 @@ export async function startTeamPicker({ temporary = false } = {}) {
     const done = document.querySelector("#favorites-done");
     let editing = false;
     const setOpen = (value) => {
-      menu.hidden = !value || teams.length === 0;
+      menu.hidden = !value || (teams.length === 0 && !editing);
       toggle.setAttribute("aria-expanded", String(!menu.hidden));
     };
-    let activeLeague = activeKey?.startsWith("college-football:") ? "fbs" : "nfl";
+    let activeLeague = activeKey?.startsWith("college-football:") ? "fbs"
+      : activeKey?.startsWith("nba:") ? "nba"
+        : activeKey?.startsWith("mens-college-basketball:") ? "ncaam" : "nfl";
     const directories = new Map();
     const pending = new Map();
     const setEditing = (value) => {
@@ -169,6 +263,8 @@ export async function startTeamPicker({ temporary = false } = {}) {
       // Keep the pressed link mounted until release. Replacing it mid-touch
       // can cancel the gesture or deliver the release to the newly shown X.
       for (const remove of container.querySelectorAll(".favorite-remove")) remove.hidden = !editing;
+      for (const handle of container.querySelectorAll(".favorite-drag-handle")) handle.hidden = !editing;
+      for (const item of container.querySelectorAll(".favorite-item")) item.classList?.toggle("favorite-item-editing", editing);
     };
     const save = () => {
       try { localStorage.setItem("scoreboard-favorites", JSON.stringify(teams)); }
@@ -180,17 +276,24 @@ export async function startTeamPicker({ temporary = false } = {}) {
       renderFavoriteToggle(toggle, teams, activeKey, { document, temporary });
       renderTeamPicker(container, { teams }, temporary ? null : activeKey, { document, remember, editing, isEditing: () => editing,
         onEdit: () => setEditing(true),
+        onReorder: (orderedKeys) => {
+          const byKey = new Map(teams.map((team) => [team.key, team]));
+          teams = orderedKeys.map((key) => byKey.get(key)).filter(Boolean);
+          onFavoritesChange(teams);
+          save();
+        },
         onRemove: (key) => {
           teams = teams.filter((team) => team.key !== key);
+          onFavoritesChange(teams);
           save();
           render();
-          if (teams.length) done.focus();
-          else { setEditing(false); setOpen(false); document.querySelector("#team-search-open").focus(); }
+          setOpen(true);
+          done.focus();
           // Removing the current favorite does not interrupt its game feed.
           showResults();
         },
       });
-      if (!teams.length) setOpen(false);
+      if (!teams.length && !editing) setOpen(false);
     };
     const showResults = () => {
       const directory = directories.get(activeLeague);
@@ -208,7 +311,7 @@ export async function startTeamPicker({ temporary = false } = {}) {
           row.append(image);
         }
         const label = document.createElement("span");
-        label.textContent = `${team.name} · ${team.league === "nfl" ? "NFL" : "NCAAF"}`;
+        label.textContent = `${team.name} · ${teamSearchTabs[activeLeague].label}`;
         row.append(label);
         const add = document.createElement("button");
         const added = teams.some((favorite) => favorite.key === team.key);
@@ -216,6 +319,7 @@ export async function startTeamPicker({ temporary = false } = {}) {
         add.setAttribute("aria-label", `${added ? "Added" : "Add"} ${team.name} to favorites`);
         add.addEventListener("click", () => {
           if (!teams.some((favorite) => favorite.key === team.key)) teams.push(team);
+          onFavoritesChange(teams);
           const warning = save(); render();
           add.disabled = true; add.textContent = "Added ✓";
           add.setAttribute("aria-label", `Added ${team.name} to favorites`);
@@ -229,11 +333,11 @@ export async function startTeamPicker({ temporary = false } = {}) {
       for (const button of leagueButtons) button.setAttribute("aria-pressed", String(button.dataset.league === league));
       results.replaceChildren();
       if (directories.has(league)) { showResults(); return; }
-      status.textContent = `Loading ${league === "nfl" ? "NFL" : `NCAAF ${league.toUpperCase()}`} teams…`;
+      status.textContent = `Loading ${teamSearchTabs[league].label} teams…`;
       try {
         if (!pending.has(league)) {
           pending.set(league, (async () => {
-            const params = league === "nfl" ? "league=nfl" : `league=college-football&division=${league}`;
+            const params = teamSearchTabs[league].query;
             const response = await fetch(`/api/teams/search?${params}`, { signal: AbortSignal.timeout(25_000) });
             if (!response.ok) throw new Error("Search unavailable");
             directories.set(league, (await response.json()).teams);
@@ -250,6 +354,7 @@ export async function startTeamPicker({ temporary = false } = {}) {
       button.addEventListener("click", () => { activeLeague = button.dataset.league; results.scrollTop = 0; loadLeague(); });
     }
     toggle.addEventListener("click", () => {
+      if (editing) return;
       setOpen(menu.hidden);
       if (!menu.hidden) container.querySelector(".favorite-team")?.focus();
     });
@@ -265,13 +370,13 @@ export async function startTeamPicker({ temporary = false } = {}) {
     });
     done.addEventListener("click", () => { setEditing(false); setOpen(false); toggle.focus(); });
     document.addEventListener("click", (event) => {
-      if (event.target !== document.querySelector("#favorites-edit")
+      if (!editing && event.target !== document.querySelector("#favorites-edit")
         && !document.querySelector(".favorite-tools").contains(event.target)
         && !menu.contains(event.target)) setOpen(false);
     });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && !menu.hidden) {
-        if (editing) setEditing(false);
+        if (editing) return;
         setOpen(false); toggle.focus();
         event.preventDefault();
       }

@@ -123,6 +123,29 @@ test("first load without a spot never invents one, even during a media timeout",
   assert.equal(result.possessionTeamId, null);
 });
 
+test("multiple unseen pauses still hold the same actual football spot", () => {
+  const tracker = createBallPositionTracker();
+  tracker.observe(payload(game({ latestPlayOrder: ["run"] })));
+  const paused = game({ ball: { ...ball, percent: 0 }, possessionTeamId: "2",
+    latestPlayOrder: ["run", "timeout-1", "timeout-2"], fieldContext: {
+      driveId: "placeholder", lastPlayId: "timeout-2", lastFootballPlayId: "run",
+      lastPlayType: "Timeout", pause: true, possessionTeamId: "2",
+    } });
+  assert.deepEqual(tracker.observe(payload(paused)).ball, ball);
+});
+
+test("a timeout after a missed football play cannot hold an unconfirmed pre-play spot", () => {
+  for (const withFootballId of [true, false]) {
+    const tracker = createBallPositionTracker();
+    tracker.observe(payload(game({ latestPlayOrder: ["run"] })));
+    const paused = game({ ball: null, latestPlayOrder: ["run", "missed", "timeout"], fieldContext: {
+      driveId: "drive-1", lastPlayId: "timeout", lastPlayType: "Timeout", pause: true,
+      ...(withFootballId ? { lastFootballPlayId: "missed" } : {}),
+    } });
+    assert.equal(tracker.observe(payload(paused)).ball, null);
+  }
+});
+
 test("a temporarily missing current drive does not mistake an old scoring entry for a new touchdown", () => {
   for (const useTime of [true, false]) {
     const tracker = createBallPositionTracker();

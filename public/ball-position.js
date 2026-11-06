@@ -62,10 +62,15 @@ export function createBallPositionTracker() {
       // A pause can be attached to a different drive or carry placeholder
       // possession data. Ignore those fields only when no intervening play is
       // visible; otherwise they may reflect football missed between polls.
+      // Compare actual football events so consecutive pauses can still hold,
+      // while a run followed by a timeout cannot freeze the pre-run position.
       const adjacentPause = context.pause && !olderPlay && !context.scoring && !context.turnover
-        && (orderedComparison === null || orderedComparison <= 1);
+        && (context.lastFootballPlayId != null && previous?.lastFootballPlayId != null
+          ? context.lastFootballPlayId === previous.lastFootballPlayId
+          : orderedComparison === null || orderedComparison <= 1);
       const canHold = previous?.key === key && previous.ball && !resetEvent
         && previous.score === score
+        && (!context.pause || olderPlay || adjacentPause)
         && (adjacentPause || !(context.driveId && previous.driveId && context.driveId !== previous.driveId))
         && (adjacentPause || !(possession && possession !== previous.possessionTeamId));
 
@@ -80,6 +85,8 @@ export function createBallPositionTracker() {
         key, score, ball: ball ? { ...ball } : null, possessionTeamId,
         driveId: held && adjacentPause ? previous.driveId : context.driveId ?? (canHold ? previous.driveId : null),
         lastPlayId: olderPlay || context.lastPlayId == null ? previous?.lastPlayId ?? null : context.lastPlayId,
+        lastFootballPlayId: olderPlay || context.lastPlayId == null ? previous?.lastFootballPlayId ?? null
+          : context.lastFootballPlayId ?? (context.pause ? previous?.lastFootballPlayId ?? null : context.lastPlayId),
         lastPlayAt: olderPlay || context.lastPlayId == null ? previous?.lastPlayAt ?? null : context.lastPlayAt,
         lastPlaySequence: olderPlay || context.lastPlayId == null ? previous?.lastPlaySequence ?? null : sequence,
         lastPlayPeriod: olderPlay || context.lastPlayId == null ? previous?.lastPlayPeriod ?? null : period,

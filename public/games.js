@@ -1,9 +1,26 @@
+import { WATCHED_GAME_HOLD_KEY } from "./favorite-scheduler.js";
+
 const query = new URLSearchParams(location.search);
-const league = query.get("league") === "nfl" ? "nfl" : "college-football";
-const maxWeek = league === "nfl" ? 18 : 16;
+const requestedLeague = query.get("league");
+const league = ["nfl", "college-football", "nba", "mens-college-basketball"].includes(requestedLeague)
+  ? requestedLeague : "college-football";
+const basketball = league === "nba" || league === "mens-college-basketball";
+const maxWeek = league === "nfl" ? 18 : league === "college-football" ? 16 : 0;
 const requestedWeek = query.get("week");
 let selectedWeek = requestedWeek && /^\d+$/.test(requestedWeek) && Number(requestedWeek) >= 1 && Number(requestedWeek) <= maxWeek
   ? Number(requestedWeek) : null;
+const validDate = (value) => /^\d{8}$/.test(value ?? "") && !Number.isNaN(Date.parse(
+  `${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}T00:00:00Z`))
+  && new Date(`${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}T00:00:00Z`)
+    .toISOString().slice(0, 10).replaceAll("-", "") === value;
+let selectedDate = basketball && validDate(query.get("date")) ? query.get("date") : null;
+const localDayParts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" })
+  .formatToParts(new Date());
+const localPart = (type) => localDayParts.find((part) => part.type === type).value;
+let today = `${localPart("year")}${localPart("month")}${localPart("day")}`;
+const dateValue = (date) => date.toISOString().slice(0, 10).replaceAll("-", "");
+const dateObject = (value) => new Date(`${value.slice(0, 4)}-${value.slice(4, 6)}-${value.slice(6)}T12:00:00Z`);
+const shiftDate = (value, days) => { const date = dateObject(value); date.setUTCDate(date.getUTCDate() + days); return dateValue(date); };
 let currentWeek = null;
 let renderedCurrentWeek, renderedSelectedWeek;
 const list = document.querySelector("#games-list");
@@ -15,6 +32,15 @@ const weekToggle = document.querySelector("#games-week-toggle");
 const weekValue = document.querySelector("#games-week-value");
 const weekMenu = document.querySelector("#games-week-menu");
 const weekOptions = document.querySelector("#games-week-options");
+const dates = document.querySelector("#games-dates");
+const dateDays = document.querySelector("#games-date-days");
+document.querySelector("#games-title").textContent = basketball
+  ? `${league === "nba" ? "NBA" : "Men’s college basketball"} scores`
+  : league === "college-football" ? "College football scores" : "Football scores";
+document.title = `${basketball ? league === "nba" ? "NBA" : "Men’s college basketball" : league === "college-football" ? "College football" : "Football"} scores · Football Scoreboard`;
+weekControl.hidden = basketball;
+dates.hidden = !basketball;
+document.querySelector("#games-week").hidden = basketball;
 for (const link of document.querySelectorAll("[data-league]")) {
   if (link.dataset.league === league) link.setAttribute("aria-current", "page");
 }
@@ -78,19 +104,64 @@ function chooseWeek(value) {
   load({ replace: true });
 }
 
+function renderDates() {
+  if (!basketball || !today) return;
+  const center = selectedDate ?? today;
+  const days = [];
+  const fullFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  const weekdayFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" });
+  const shortFormat = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+  for (let offset = -3; offset <= 3; offset++) {
+    const value = shiftDate(center, offset);
+    const date = dateObject(value);
+    const button = element("button", "games-date-choice");
+    button.type = "button";
+    button.setAttribute("aria-label", `${fullFormat.format(date)}${value === today ? ", today" : ""}`);
+    button.setAttribute("aria-pressed", String(value === center));
+    button.append(element("span", "", weekdayFormat.format(date)), element("span", "", shortFormat.format(date)));
+    button.addEventListener("click", () => chooseDate(value));
+    days.push(button);
+  }
+  dateDays.replaceChildren(...days);
+  if (dateDays.scrollWidth > dateDays.clientWidth) days[3].scrollIntoView({ block: "nearest", inline: "center" });
+}
+
+function chooseDate(value) {
+  if (value === (selectedDate ?? today)) return;
+  selectedDate = value === today ? null : value;
+  renderDates();
+  updateUrl();
+  list.replaceChildren();
+  feedDot.classList.remove("is-stale", "is-error");
+  status.textContent = "Loading scores…";
+  load({ replace: true });
+}
+
 function updateUrl() {
   const params = new URLSearchParams(location.search);
   params.delete("season");
   if (selectedWeek === null) params.delete("week");
   else params.set("week", String(selectedWeek));
+  if (basketball && selectedDate !== null) params.set("date", selectedDate);
+  else params.delete("date");
   const search = params.toString();
   history.replaceState(null, "", `${location.pathname}${search ? `?${search}` : ""}`);
 }
 
 function render(payload) {
   const fragment = document.createDocumentFragment();
+  if (basketball) {
+    today = payload.currentDate;
+    renderDates();
+    const chosen = selectedDate ?? payload.date;
+    const heading = element("h3", "games-date", new Intl.DateTimeFormat("en-US", {
+      timeZone: "UTC", weekday: "long", month: "short", day: "numeric", year: "numeric",
+    }).format(dateObject(chosen)));
+    if (!payload.games.length) fragment.append(heading);
+  }
   const zone = payload.timeZone ?? "America/Chicago";
-  const dateFormat = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "long", month: "short", day: "numeric" });
+  const dateFormat = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "long", month: "short", day: "numeric",
+    ...(basketball ? { year: "numeric" } : {}) });
   const timeFormat = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" });
   let dateLabel;
   let grid;
@@ -108,6 +179,10 @@ function render(payload) {
     }
     const card = element("a", `game-card is-${game.state}`);
     card.href = `/?league=${league}&game=${encodeURIComponent(game.id)}`;
+    card.addEventListener("click", () => {
+      // Selecting a game again starts a new hold, rather than restoring an old one.
+      try { sessionStorage.removeItem(WATCHED_GAME_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
+    });
     card.setAttribute("aria-label", `Watch ${game.name}, ${game.status}`);
     const meta = element("div", "game-card-meta");
     meta.append(element("span", "", game.state === "live" ? `LIVE · ${game.status}` : game.state === "scheduled"
@@ -130,12 +205,14 @@ function render(payload) {
     grid.append(card);
   }
   list.replaceChildren(fragment);
-  if (selectedWeek === null) currentWeek = Number.isInteger(payload.week) && payload.week > 0 ? payload.week : null;
-  renderWeekOptions();
+  if (!basketball) {
+    if (selectedWeek === null) currentWeek = Number.isInteger(payload.week) && payload.week > 0 ? payload.week : null;
+    renderWeekOptions();
+  }
   document.querySelector("#games-week").textContent = payload.season ? `Season ${payload.season}` : "";
   status.textContent = payload.stale ? "Feed delayed · Showing last known scores. Retrying automatically."
     : payload.games.length ? `Updated ${timeFormat.format(new Date(payload.refreshedAt))}`
-      : `No ${league === "nfl" ? "NFL" : "Top 25"} games ${payload.week ? `in Week ${payload.week}` : "on the current slate"}. Check back soon.`;
+       : `No ${league === "nfl" ? "NFL" : league === "nba" ? "NBA" : league === "mens-college-basketball" ? "NCAAM Top 25" : "Top 25"} games ${basketball ? "on this date" : payload.week ? `in Week ${payload.week}` : "on the current slate"}. Check back soon.`;
   feedDot.classList.toggle("is-stale", Boolean(payload.stale));
   feedDot.classList.remove("is-error");
 }
@@ -151,6 +228,7 @@ async function load({ replace = false } = {}) {
   try {
     const params = new URLSearchParams({ league });
     if (selectedWeek !== null) params.set("week", String(selectedWeek));
+    if (basketball && selectedDate !== null) params.set("date", selectedDate);
     const response = await fetch(`/api/games?${params}`, {
       cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
     });
@@ -170,6 +248,8 @@ async function load({ replace = false } = {}) {
   }
 }
 refresh.addEventListener("click", () => load());
+document.querySelector("#games-dates-prev").addEventListener("click", () => chooseDate(shiftDate(selectedDate ?? today, -7)));
+document.querySelector("#games-dates-next").addEventListener("click", () => chooseDate(shiftDate(selectedDate ?? today, 7)));
 weekToggle.addEventListener("click", () => setWeekMenuOpen(weekMenu.hidden));
 weekToggle.addEventListener("keydown", (event) => {
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -203,5 +283,6 @@ document.addEventListener("keydown", (event) => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 window.setInterval(() => { if (!document.hidden) load(); }, 20_000);
 renderWeekOptions();
+renderDates();
 updateUrl();
 load();

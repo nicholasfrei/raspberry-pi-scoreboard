@@ -173,6 +173,7 @@ function highlightView() {
     clearTimeout: (id) => timers.delete(id),
     setTeamLogo: () => {}, renderTouchdownCelebration,
     highlightDetail, highlightDuration, HIGHLIGHT_LABELS, highlightTracker: createHighlightTracker(),
+    basketballShot: { stop() {}, start() {} }, basketballShotGeometry: {},
   });
   return { ...result, ...functions, timers };
 }

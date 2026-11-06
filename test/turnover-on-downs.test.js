@@ -6,7 +6,8 @@ import { gameHighlights } from "../src/highlights.js";
 import { createHighlightTracker, HIGHLIGHT_LABELS, highlightDetail, highlightDuration } from "../public/highlights.js";
 
 const root = new URL("./fixtures/games/", import.meta.url);
-const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
+const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"))
+  .filter((entry) => ["nfl", "college-football"].includes(entry.league));
 const expectedIds = new Set([
   "401873010224", "4018730122836", "4018730123724", "4018730201680",
   "4018730203025", "4018730203808", "4018730223780", "401856835682",

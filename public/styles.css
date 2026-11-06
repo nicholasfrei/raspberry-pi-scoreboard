@@ -92,6 +92,17 @@ body {
 .games-leagues a[aria-current="page"] { background: var(--panel); border-color: #539bf5; color: #cdd9e5; }
 .games-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .games-week-control { display: inline-flex; align-items: center; gap: 8px; color: #adbac7; font-size: var(--type-detail); }
+.games-week-control[hidden] { display: none; }
+.games-dates { display: flex; min-width: 0; max-width: 100%; align-items: stretch; gap: 8px; color: var(--paper); }
+.games-dates[hidden], #games-week[hidden] { display: none; }
+.games-dates button { border: 1px solid var(--panel-border); border-radius: 6px; background: transparent; color: var(--paper); font: inherit; cursor: pointer; }
+.games-dates > button { flex: none; width: 48px; font-size: var(--type-control); }
+.games-date-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); flex: 1; gap: 8px; }
+.games-dates .games-date-choice { display: flex; min-width: 0; min-height: 64px; flex-direction: column; align-items: center; justify-content: center; font-size: var(--type-detail); }
+.games-date-choice span:first-child { font-weight: 700; }
+.games-date-choice[aria-pressed="true"] { border-color: #539bf5; background: var(--panel); color: #fff; }
+.games-dates button:hover { background: var(--panel); }
+.games-dates button:focus-visible { outline: 3px solid #e3b954; outline-offset: 2px; }
 .games-week-selector { position: relative; }
 .games-week-toggle { min-width: 220px; justify-content: space-between; }
 .team-menu.games-week-menu { left: 0; right: auto; width: max(260px, 100%); max-height: min(520px, 60dvh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #545d68 transparent; touch-action: pan-y; }
@@ -126,6 +137,9 @@ body {
   .games-grid { --type-card-team: 32px; --type-card-score: 64px; --type-card-status: 22px; }
 }
 @container scores (max-width: 760px) {
+  .games-date-days { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+  .games-dates .games-date-choice { flex: 0 0 80px; }
+  .games-dates > button { width: 36px; }
   .games-grid { grid-template-columns: minmax(0, 1fr); --type-card-team: 28px; --type-card-score: 52px; --type-card-status: 20px; }
   .game-card { padding: 16px; }
   .game-card-team { min-height: 80px; gap: 12px; }
@@ -234,6 +248,7 @@ body {
 .favorite-tools { display: flex; flex: none; align-items: center; gap: 8px; min-width: 0; }
 .favorite-selector { position: relative; }
 .team-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 3; width: max(330px, 100%); padding: 8px; border: 1px solid var(--panel-border); border-radius: 8px; background: var(--ink); box-shadow: 0 12px 30px #0009; }
+#team-menu { width: max-content; min-width: max(330px, 100%); }
 .team-menu[hidden], .favorite-toggle[hidden] { display: none; }
 .score-panel:has(.team-menu:not([hidden])) { z-index: 3; }
 .favorite-toggle { cursor: pointer; }
@@ -243,6 +258,12 @@ body {
 .favorite-item:has(.favorite-remove:not([hidden])) { padding-top: 8px; }
 .favorite-item:has(.favorite-remove:not([hidden])) .favorite-team { padding-right: 36px; }
 .favorite-item .favorite-team { -webkit-touch-callout: none; }
+.favorite-drag-handle { display: grid; flex: none; place-items: center; align-self: center; width: 44px; height: 44px; margin-right: 4px; padding: 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #a8abc5; cursor: grab; touch-action: none; }
+.favorite-drag-handle[hidden] { display: none; }
+.favorite-drag-handle svg { width: 22px; height: 22px; fill: currentColor; pointer-events: none; }
+.favorite-drag-handle:hover { border-color: var(--panel-border); background: #373e47; color: var(--paper); }
+.favorite-drag-handle:active { cursor: grabbing; }
+.favorite-drag-handle:focus-visible { outline: 3px solid #70c9ff; outline-offset: 1px; }
 .favorite-remove { position: absolute; top: 0; right: 0; width: 28px; height: 28px; padding: 0; border: 1px solid #f4b5ae; border-radius: 50%; background: #963b32; color: white; font-size: 22px; line-height: 1; cursor: pointer; }
 .favorite-remove[hidden], #favorites-done[hidden] { display: none; }
 .team-search-open { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 8px; border: 0; border-radius: 6px; background: transparent; color: #a8abc5; cursor: pointer; }
@@ -265,8 +286,8 @@ body {
 .team-search-label { display: block; font-size: .9em; }
 .team-search input { width: 100%; min-height: 56px; padding: 12px 16px; border: 1px solid var(--panel-border); border-radius: 6px; color: var(--paper); background: var(--ink); font: inherit; }
 .team-search-label[hidden], .team-search input[hidden] { display: none; }
-.team-search-leagues { display: flex; gap: 12px; }
-.team-search-leagues button { flex: 1; min-width: 0; }
+.team-search-leagues { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.team-search-leagues button { min-width: 0; }
 .team-search-leagues button[aria-pressed="true"] { border-color: var(--gold); background: var(--ink); color: #cdd9e5; }
 .team-search-results { flex: 0 1 auto; min-height: 0; max-height: 65dvh; overflow-y: auto; overscroll-behavior: contain; }
 .team-search-result { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--panel-border); }
@@ -277,10 +298,14 @@ body {
 .team-picker { display: flex; flex-direction: column; gap: 6px; min-width: 0; max-height: 380px; overflow-y: auto; padding: 2px 3px 5px; scrollbar-width: thin; scrollbar-color: #545d68 transparent; touch-action: pan-y; }
 .team-picker[hidden] { display: none; }
 .favorite-team { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 4px 12px; border: 1px solid var(--panel-border); border-radius: 6px; background: var(--display-background); color: #adbac7; font-size: var(--type-detail); font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; user-select: none; -webkit-user-select: none; }
-.team-picker .favorite-team { justify-content: flex-start; width: 100%; min-width: 0; min-height: 56px; border-color: transparent; background: transparent; white-space: normal; overflow-wrap: anywhere; }
+.team-picker .favorite-team { justify-content: flex-start; width: 100%; min-width: 0; min-height: 56px; border-color: transparent; background: transparent; white-space: nowrap; }
 .team-picker .favorite-item { width: 100%; }
+.team-picker .favorite-item-editing .favorite-team { flex: 1; width: auto; touch-action: auto; cursor: default; }
+.team-picker .favorite-item-dragging { position: relative; z-index: 1; opacity: .72; }
+.team-picker .favorite-item-dragging .favorite-drag-handle { cursor: grabbing; }
 .favorite-team img { width: 30px; height: 30px; object-fit: contain; pointer-events: none; }
 .team-picker .favorite-team img { flex: none; }
+.team-picker .favorite-league { color: #8997a5; font-size: .88em; font-weight: 600; }
 .favorite-team:hover { background: #373e47; color: #fff; }
 .favorite-team[aria-current="page"] { border-color: var(--team-color); background: #373e47; color: #cdd9e5; }
 .team-picker .favorite-team:hover { background: var(--panel); }
@@ -303,8 +328,23 @@ body {
    Keep the same inset in every game state rather than letterboxing spare height. */
 .field-canvas { flex: 1; min-height: 0; width: 100%; aspect-ratio: 1000 / 440; }
 .football-field { display: block; width: 100%; height: 100%; }
+.basketball-court { display: none; width: 100%; height: 100%; }
+.basketball-court[hidden] { display: none; }
+.mount.is-basketball .football-field { display: none; }
+.mount.is-basketball .basketball-court { display: block; }
+/* The mirrored <use> has its own shadow tree: inherit the league choice into
+   that tree and match each line group without relying on outside ancestors. */
+.basketball-court { --court-nba-display: inline; --court-college-display: none; }
+.basketball-court[data-league="mens-college-basketball"] { --court-nba-display: none; --court-college-display: inline; }
+.court-nba-lines { display: var(--court-nba-display); }
+.court-college-lines { display: var(--court-college-display); }
+/* The direct-ancestry selector excludes the reflected SVG <use> shadow tree. */
+.basketball-court[data-basketball-shot-active] > g > #court-left-end > circle[cx="152.64"][cy="220"] { visibility: hidden; }
+/* Painted keyline keeps team-colored lettering distinct from the wood,
+   including colors that would otherwise blend into the court. */
 #field-logo { opacity: .32; }
-.field-conference-logo { opacity: .7; pointer-events: none; }
+.field-conference-logo { opacity: .32; pointer-events: none; }
+.mount.is-basketball .highlight-art { display: none; }
 
 .footer-bar {
   display: flex;
@@ -455,6 +495,19 @@ body {
 .drive-summary { margin: 12px 0 0; padding-bottom: 14px; border-bottom: 1px solid var(--panel-border); color: #adbac7; font-size: var(--type-detail); }
 .drive-summary:empty { display: none; }
 .drive-content { position: relative; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; scrollbar-color: #545d68 var(--ink); }
+.drive-content[hidden] { display: none; }
+#favorite-upcoming-list { list-style: none; margin: 14px 0 0; padding: 0; }
+.favorite-upcoming-item { display: grid; gap: 8px; padding: 18px 0; border-bottom: 1px solid var(--panel-border); }
+.favorite-upcoming-item:first-child { padding: 18px 16px; border: 0; border-left: 3px solid var(--gold); border-radius: 7px; background: #373e47; }
+.favorite-upcoming-team { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.favorite-upcoming-team img { flex: none; width: 40px; height: 40px; object-fit: contain; }
+.favorite-upcoming-team img[hidden] { display: none; }
+.favorite-upcoming-team strong { min-width: 0; color: #f5f4eb; font-size: var(--type-period); line-height: 1.15; overflow-wrap: anywhere; }
+.favorite-upcoming-league { margin-left: auto; flex: none; color: var(--paper); font-size: var(--type-caption); }
+.favorite-upcoming-opponent { color: var(--paper); font-size: var(--type-detail); line-height: 1.3; overflow-wrap: anywhere; }
+.favorite-upcoming-opponent:empty { display: none; }
+.favorite-upcoming-start { color: #f5f4eb; font-size: var(--type-label); font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.favorite-upcoming-warning, .favorite-upcoming-empty { color: var(--paper); font-size: var(--type-detail); line-height: 1.4; }
 #recent-plays { list-style: none; margin: 0; padding: 0; }
 #recent-plays li { display: block; padding: 16px 0; border-bottom: 1px solid var(--panel-border); font-size: var(--type-body); line-height: 1.45; color: #cdd9e5; }
 #recent-plays li > span:first-child { display: block; margin-bottom: 7px; color: #adbac7; font-size: var(--type-detail); font-variant-numeric: tabular-nums; }
