@@ -16,11 +16,15 @@ function kickoff(game) {
   return Number.isFinite(value) ? value : null;
 }
 
+export function isInterruptedGame(game) {
+  return game?.state === "unknown" && /delay|suspend/i.test(game.status ?? "");
+}
+
 function preferredGame(games) {
   const live = games.filter((game) => game.state === "live");
   if (live.length) return live.sort((a, b) => (kickoff(a) ?? Infinity) - (kickoff(b) ?? Infinity))[0];
 
-  const interrupted = games.filter((game) => game.state === "unknown" && /delay|suspend/i.test(game.status ?? ""));
+  const interrupted = games.filter(isInterruptedGame);
   if (interrupted.length) return interrupted.sort((a, b) => (kickoff(a) ?? Infinity) - (kickoff(b) ?? Infinity))[0];
 
   const scheduled = games.filter((game) => game.state === "scheduled" && !game.timeTbd && kickoff(game) !== null)
@@ -45,7 +49,7 @@ export function favoriteGameStatuses(favorites, slates) {
       kickoffAt: game.kickoffAt,
       // ESPN marks temporary suspensions as unknown, but they should remain
       // in the same display slot as a live game rather than being skipped.
-      state: game.state === "unknown" && /delay|suspend/i.test(game.status ?? "") ? "live" : game.state,
+      state: isInterruptedGame(game) ? "live" : game.state,
       timeTbd: Boolean(game.timeTbd),
       status: game.status,
     } : null];

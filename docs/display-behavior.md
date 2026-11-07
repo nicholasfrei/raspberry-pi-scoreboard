@@ -118,8 +118,9 @@ the countdown. The season is fetched dynamically; no particular matchup is hard-
 During a pregame countdown, the play-by-play panel becomes **Favorites Upcoming**
 for every league. It lists each saved favorite's live game, or its next scheduled
 matchup and start date/time in the display's timezone, mixing NFL, NCAAF, NBA and
-NCAAM favorites. Live games appear first with a **LIVE** status; scheduled games
-follow in soonest-first order. A known date with a TBD time appears after timed games on
+NCAAM favorites. Live games appear first with a **LIVE** status, followed by temporarily
+delayed or suspended games with their provider status and current matchup link;
+scheduled games follow in soonest-first order. A known date with a TBD time appears after timed games on
 that date; undated games and favorites without an upcoming game appear last.
 Missing schedules show loading/unavailable status rather than an invented start
 time, and stale listings are labeled. The list scrolls within the existing panel;
@@ -128,6 +129,8 @@ unless the saved panel preference is upcoming games. During live games (includin
 halftime) and completed games, **Upcoming Games** / **Play-by-Play** switches between
 the list and plays. The choice survives score/schedule refreshes, game changes and
 page reloads; pregame always shows the list without changing that preference.
+Recorded replays always show play-by-play and hide the upcoming-games toggle,
+without changing the saved dashboard preference.
 
 The browser polls every **five minutes** normally, switching to **10 seconds**
 starting **five minutes before kickoff**, including while waiting for ESPN's

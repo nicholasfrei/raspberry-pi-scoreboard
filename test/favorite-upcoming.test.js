@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { favoriteUpcomingGames, renderFavoriteUpcoming } from "../public/favorite-upcoming.js";
-import { favoriteTeam, belongsTo } from "../public/favorite-status.js";
+import { favoriteTeam, belongsTo, favoriteGameStatuses } from "../public/favorite-status.js";
 import { kickoffCountdown } from "../public/game-timing.js";
 
 const favorites = [
@@ -126,6 +126,46 @@ test("live rows show LIVE and provider status instead of kickoff, and link to th
   }
 });
 
+test("NFL and NCAAF interruptions retain the current matchup, status and link until play resumes or finishes", () => {
+  for (const team of favorites.slice(0, 2)) {
+    for (const status of ["Delayed", "Suspended", "Weather delay"]) {
+      const current = game(team, "current", null, { state: "unknown", status });
+      const next = game(team, "next-week", "2026-11-14T18:00:00Z");
+      const scheduledFavorite = favorites.find((favorite) => favorite.key !== team.key);
+      const teams = [scheduledFavorite, team];
+      const schedules = {
+        [team.key]: { games: [next, current], stale: true },
+        [scheduledFavorite.key]: { games: [game(scheduledFavorite, "scheduled", "2026-11-07T18:00:00Z")] },
+      };
+      const before = structuredClone(schedules);
+      const rows = favoriteUpcomingGames(teams, schedules);
+      assert.equal(rows[0].game.id, "current", "interruptions precede scheduled games even without a kickoff timestamp");
+      const rotation = favoriteGameStatuses([team], [{ league: current.league, games: schedules[team.key].games }]);
+      assert.equal(rotation[team.key].id, rows[0].game.id);
+      const list = element();
+      renderFavoriteUpcoming(list, [rows[0]], { document,
+        kickoffText() { assert.fail("an interruption must show its status rather than its kickoff"); } });
+      const link = list.children[0].children[0];
+      assert.ok(text(link).includes(status));
+      assert.ok(link.attributes["aria-label"].includes(status));
+      assert.doesNotMatch(text(link), /LIVE/, "an interruption is not active play");
+      assert.equal(new URL(link.href, "http://localhost").searchParams.get("game"), "current");
+      assert.deepEqual(schedules, before, "cached provider state stays unchanged");
+
+      current.state = "live";
+      current.status = "3rd Quarter";
+      assert.equal(favoriteUpcomingGames(teams, schedules)[0].game.id, "current");
+      current.state = "final";
+      assert.equal(favoriteUpcomingGames(teams, schedules).find((row) => row.team.key === team.key).game.id, "next-week");
+      for (const status of ["Postponed", "Canceled", "Cancelled", "Status unavailable"]) {
+        current.state = "unknown";
+        current.status = status;
+        assert.equal(favoriteUpcomingGames(teams, schedules).find((row) => row.team.key === team.key).game.id, "next-week");
+      }
+    }
+  }
+});
+
 test("upcoming rows are full-card links to the exact game; missing schedules are not interactive", () => {
   const list = element();
   const schedules = Object.fromEntries(favorites.map((team, index) => [team.key, {
@@ -155,7 +195,7 @@ test("upcoming rows are full-card links to the exact game; missing schedules are
 });
 
 const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
-function panelFixture(storage = new Map()) {
+function panelFixture(storage = new Map(), { replay = false } = {}) {
   let fieldRenders = 0;
   const nodes = new Map();
   const node = (selector) => {
@@ -169,6 +209,7 @@ function panelFixture(storage = new Map()) {
     let favoriteTeams = [], favoriteSchedulesByKey = {}, lastPayload = null, displayedGame = null;
     ${functions}
     ${countdown}
+    replayMode = ${replay};
     ({ renderDrives(game) { displayedGame = game; renderDrives(game); }, renderUpcomingFavorites, updateCountdown, set(favorites, schedules, payload) {
       favoriteTeams = favorites; favoriteSchedulesByKey = schedules; lastPayload = payload;
     } })`, {
@@ -303,6 +344,31 @@ test("panel preferences tolerate unavailable storage and ignore clicks outside l
   panel.renderDrives({ ...final, state: "live" });
   panel.node("#final-view-toggle").listeners.click();
   assert.equal(panel.node("#favorite-upcoming").hidden, true);
+});
+
+test("replays always show plays across steps and reloads without changing the dashboard's upcoming preference", () => {
+  for (const team of favorites) {
+    const storage = new Map([["scoreboard-final-play-view", "upcoming"]]);
+    for (let reload = 0; reload < 2; reload++) {
+      const panel = panelFixture(storage, { replay: true });
+      for (const state of ["live", "final", "live"]) {
+        panel.renderDrives(game(team, "recorded", "2026-11-01T18:00:00Z", { state,
+          plays: [{ id: state, text: `Recorded ${state} play`, period: 1, clock: "15:00" }] }));
+        panel.updateCountdown();
+        assert.equal(panel.node("#favorite-upcoming").hidden, true);
+        assert.equal(panel.node("#drive-content").hidden, false);
+        assert.equal(panel.node("#final-view-toggle").hidden, true);
+        assert.match(text(panel.node("#recent-plays")), new RegExp(`Recorded ${state} play`));
+        panel.node("#final-view-toggle").listeners.click();
+        assert.equal(panel.node("#favorite-upcoming").hidden, true);
+        assert.equal(storage.get("scoreboard-final-play-view"), "upcoming");
+      }
+    }
+    const dashboard = panelFixture(storage);
+    dashboard.renderDrives(game(team, "current", "2026-11-07T18:00:00Z", { state: "live" }));
+    assert.equal(dashboard.node("#favorite-upcoming").hidden, false);
+    assert.equal(dashboard.node("#final-view-toggle").hidden, false);
+  }
 });
 
 test("fresh active payload replaces cached game state without erasing other favorites or later matchups", () => {

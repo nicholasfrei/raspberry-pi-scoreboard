@@ -1,4 +1,4 @@
-import { favoriteTeam, belongsTo } from "./favorite-status.js";
+import { favoriteTeam, belongsTo, isInterruptedGame } from "./favorite-status.js";
 import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "./favorite-scheduler.js";
 
 const LEAGUES = { nfl: "NFL", "college-football": "NCAAF", nba: "NBA", "mens-college-basketball": "NCAAM" };
@@ -15,10 +15,12 @@ function byStart(a, b) {
 }
 
 function byGame(a, b) {
-  return Number(b?.state === "live") - Number(a?.state === "live") || byStart(a, b);
+  const priority = (game) => game?.state === "live" ? 2 : isInterruptedGame(game) ? 1 : 0;
+  return priority(b) - priority(a) || byStart(a, b);
 }
 
 function gameText(game, kickoffText) {
+  if (isInterruptedGame(game)) return game.status;
   return game.state === "live" ? `LIVE${game.status ? ` · ${game.status}` : ""}` : kickoffText(game);
 }
 
@@ -29,7 +31,8 @@ export function favoriteUpcomingGames(favorites, schedules = {}) {
     const league = String(team.key).split(":")[0];
     const identity = favoriteTeam(team);
     const game = (schedule?.games ?? []).filter((game) => game.league === league
-      && ["live", "scheduled"].includes(game.state) && belongsTo(game, identity)).sort(byGame)[0] ?? null;
+      && (["live", "scheduled"].includes(game.state) || isInterruptedGame(game))
+      && belongsTo(game, identity)).sort(byGame)[0] ?? null;
     const opponent = game && [game.selectedTeam, game.opponent].find((candidate) => !belongsTo({ selectedTeam: candidate }, identity));
     const favoriteIsSelected = game && belongsTo({ selectedTeam: game.selectedTeam }, identity);
     const home = Boolean(game && (favoriteIsSelected ? game.homeAway !== "away" : game.homeAway === "away"));

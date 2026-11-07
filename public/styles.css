@@ -506,8 +506,8 @@ body {
 .down-distance.is-fourth-down { font-weight: 700; }
 .play-panel { padding: 22px; background: var(--ink); border: 1px solid var(--panel-border); border-radius: 10px; }
 .play-panel h2 { margin: 0 0 8px; color: var(--gold); font-size: var(--type-section-heading); font-weight: 700; letter-spacing: .08em; }
-.drive-heading { display: flex; align-items: center; gap: 12px; }
-.drive-heading h2 { margin: 0; min-width: 0; }
+.drive-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.drive-heading h2 { margin: 0; min-width: min-content; }
 .drive-heading button:not(.scores-link) { flex: none; border: 1px solid var(--panel-border); border-radius: 4px; padding: 5px 8px; color: #cdd9e5; background: #373e47; font: inherit; font-size: var(--type-detail); cursor: pointer; }
 #final-view-toggle { flex: none; margin-left: auto; font-family: inherit; cursor: pointer; }
 .drive-heading button:disabled { opacity: .4; cursor: default; }

@@ -569,12 +569,13 @@ function updateFootballMarker(game, { hidden = false } = {}) {
 
 // Retain the original storage key for existing panel preferences.
 const PLAY_VIEW_KEY = "scoreboard-final-play-view";
+let replayMode = false;
 let playView = "plays";
 try { if (localStorage.getItem(PLAY_VIEW_KEY) === "upcoming") playView = "upcoming"; }
 catch { /* Keep the in-memory preference when storage is unavailable. */ }
 
 function showUpcomingFavorites(game) {
-  return game?.state === "scheduled" || (["live", "final"].includes(game?.state) && playView === "upcoming");
+  return !replayMode && (game?.state === "scheduled" || (["live", "final"].includes(game?.state) && playView === "upcoming"));
 }
 
 function renderUpcomingFavorites() {
@@ -625,7 +626,7 @@ function renderDrives(game) {
   });
   const upcoming = showUpcomingFavorites(game);
   const viewToggle = document.querySelector("#final-view-toggle");
-  viewToggle.hidden = !["live", "final"].includes(game.state);
+  viewToggle.hidden = replayMode || !["live", "final"].includes(game.state);
   viewToggle.textContent = upcoming ? "Play-by-Play" : "Upcoming Games";
   document.querySelector("#favorite-upcoming").hidden = !upcoming;
   document.querySelector("#drive-content").hidden = upcoming;
@@ -715,7 +716,7 @@ function renderDrives(game) {
 }
 
 document.querySelector("#final-view-toggle").addEventListener("click", () => {
-  if (!["live", "final"].includes(displayedGame?.state)) return;
+  if (replayMode || !["live", "final"].includes(displayedGame?.state)) return;
   playView = playView === "upcoming" ? "plays" : "upcoming";
   try { localStorage.setItem(PLAY_VIEW_KEY, playView); }
   catch { /* The preference still lasts for this page. */ }
@@ -1242,6 +1243,9 @@ async function refreshScoreboard() {
 }
 
 async function startDriveDemo(basketball = false) {
+  // Recorded games have no favorite schedules; keep their plays visible without
+  // changing the saved preference used by the normal dashboard.
+  replayMode = true;
   let frames = [];
   let index = 0;
   let paused = true;
