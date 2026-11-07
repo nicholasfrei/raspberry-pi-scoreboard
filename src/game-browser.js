@@ -86,20 +86,45 @@ export function createGameBrowser({ timeZone = "America/Chicago", fetchImpl = fe
           refreshedAt: new Date(now()).toISOString() };
       }, ttlMs).then((result) => currentDate ? { ...result, currentDate: gameDate(now(), timeZone) } : result);
     },
-    watch(league, id) {
+    watch(league, id, { teamKey = null } = {}) {
       if (!isSupportedLeague(league) || !/^\d{1,15}$/.test(id ?? "")) throw new Error("Invalid game");
-      return cached(`watch:${league}:${id}`, async () => {
+      return cached(`watch:${league}:${id}:${teamKey ?? ""}`, async () => {
         const summary = await request(`${league}/summary?event=${id}`);
         const header = summary.header;
         if (String(header?.id) !== id) throw new Error("Mismatched game");
-        const home = header.competitions?.[0]?.competitors?.find((team) => team.homeAway === "home");
-        const game = home && normalizeGame({ ...header, date: header.competitions[0].date },
-          { league, teamId: String(home.team.id) });
+        const competitors = header.competitions?.[0]?.competitors ?? [];
+        const [preferredLeague, preferredTeam] = String(teamKey ?? "").toLowerCase().split(":");
+        const selected = (preferredLeague === league && competitors.find(({ team }) =>
+          String(team?.id) === preferredTeam || team?.abbreviation?.toLowerCase() === preferredTeam))
+          || competitors.find((team) => team.homeAway === "home");
+        const game = selected && normalizeGame({ ...header, date: header.competitions[0].date },
+          { league, teamId: String(selected.team.id) });
         if (!game) throw new Error("Game unavailable");
         const spotlight = enrichGame(game, summary);
         const season = header.season?.year ?? new Date(now()).getUTCFullYear();
-        await enrichScoreboardTeams({ league, spotlight, season }, { fetchImpl });
-        return { team: spotlight.selectedTeam, league, spotlight, nextGame: null, timeZone,
+        let nextGame = null;
+        let nextGameDetailsUnavailable = false;
+        if (spotlight.state === "final") {
+          try {
+            // Historical views still point forward to the team's next unplayed
+            // game, not to another completed game from the historical week.
+            const schedule = await request(`${league}/teams/${spotlight.selectedTeam.id}/schedule?season=${season}`);
+            if (!Array.isArray(schedule.events)) throw new Error("Missing team schedule");
+            nextGame = schedule.events.map((event) => normalizeGame(event,
+              { league, teamId: spotlight.selectedTeam.id }))
+              .filter((candidate) => candidate?.state === "scheduled" && candidate.id !== id
+                && Date.parse(candidate.kickoffAt) > Date.parse(spotlight.kickoffAt))
+              .sort((a, b) => Date.parse(a.kickoffAt) - Date.parse(b.kickoffAt))[0] ?? null;
+            if (nextGame) {
+              try {
+                nextGame = enrichGame(nextGame, await request(`${league}/summary?event=${nextGame.id}`));
+              } catch { nextGameDetailsUnavailable = true; }
+            }
+          } catch { nextGameDetailsUnavailable = true; }
+        }
+        await enrichScoreboardTeams({ league, spotlight, nextGame, season }, { fetchImpl });
+        return { team: spotlight.selectedTeam, league, spotlight, nextGame, timeZone,
+          ...(nextGameDetailsUnavailable ? { nextGameDetailsUnavailable: true } : {}),
           season,
           refreshedAt: new Date(now()).toISOString(), source: "ESPN game summary" };
       });

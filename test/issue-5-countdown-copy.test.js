@@ -51,7 +51,7 @@ for (const [league, sport] of leagues) {
   test(`issue 5: ${league} live/final/unknown copy never becomes Countdown`, () => {
     const render = markerView();
     for (const [state, expected] of [
-      ["live", sport === "basketball" ? "Game in progress · play-by-play below" : "Awaiting ball position"],
+      ["live", sport === "basketball" ? "Game in progress" : "Awaiting ball position"],
       ["final", sport === "basketball" ? "Basketball court · play-by-play below" : "FINAL"],
       ["unknown", sport === "basketball" ? "Basketball court · play-by-play below" : "Ball position appears during play"],
     ]) assert.equal(render({ league, sport, state }), expected);

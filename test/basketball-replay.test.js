@@ -35,7 +35,13 @@ for (const key of ["nba", "ncaam"]) {
       assert.ok(game.highlights.every((event) => game.plays.some((entry) => entry.id === event.id)));
       if (frame.event) {
         assert.equal(frame.event.id, String(play.id));
-        assert.ok(competitors.some((team) => String(team.team.id) === frame.event.teamId));
+        if (frame.event.teamId === null) {
+          assert.equal(frame.event.kind, "basketball-timeout");
+          assert.match(play.text, /official.*timeout/i);
+          assert.equal(play.team?.id, undefined, "official timeouts must not invent a team");
+        } else {
+          assert.ok(competitors.some((team) => String(team.team.id) === frame.event.teamId));
+        }
       }
       if (index !== frames.length - 1) assert.equal(game.state, "live");
     }

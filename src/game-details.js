@@ -12,6 +12,27 @@ function probability(value) {
   return Number.isFinite(number) && number >= 0 && number <= 100 ? number : null;
 }
 
+/** ESPN reports live probabilities as fractions, relative to the home team. */
+export function liveWinProbability(points, game) {
+  if (game.state !== "live" || !Array.isArray(points)) return null;
+  for (let index = points.length - 1; index >= 0; index--) {
+    const entry = points[index];
+    const valid = (value) => ["number", "string"].includes(typeof value) && String(value).trim() !== "";
+    if (!valid(entry?.homeWinPercentage) || (entry.tiePercentage != null && !valid(entry.tiePercentage))) continue;
+    const home = Number(entry.homeWinPercentage);
+    const tie = Number(entry.tiePercentage ?? 0);
+    if (!Number.isFinite(home) || home < 0 || home > 1 || !Number.isFinite(tie)
+        || tie < 0 || tie > 1 || home + tie > 1.001) continue;
+    const away = Math.max(0, 1 - home - tie);
+    return {
+      selectedTeam: (game.homeAway === "home" ? home : away) * 100,
+      opponent: (game.homeAway === "home" ? away : home) * 100,
+      source: "ESPN Win Probability",
+    };
+  }
+  return null;
+}
+
 export function matchupPredictor(predictor, game) {
   if (!predictor) return null;
   const teams = [predictor.homeTeam, predictor.awayTeam].filter(Boolean);

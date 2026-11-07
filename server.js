@@ -54,7 +54,7 @@ function sendJson(response, statusCode, value) {
 
 async function serveStatic(pathname, response) {
   const asset = pathname === "/" ? "index.html" : pathname === "/games" ? "games.html" : pathname.slice(1);
-  if (!new Set(["games.html", "games.js", "index.html", "app.js", "team-picker.js", "favorite-scheduler.js", "favorite-status.js", "favorite-upcoming.js", "display-size.js", "game-timing.js", "ball-position.js", "field-animation.js", "highlights.js", "basketball-shot.js", "touchdown-celebrations.js", "touchdown-celebrations.css", "field-branding.js", "logo-contrast.js", "win-chance.js", "possession-branding.js", "scoring-style.js", "leader-layout.js", "team-record.js", "play-trajectory.js", "fbs-yardline-aliases.js", "drive-illustration.js", "drive-summary.js", "styles.css", "assets/arkansas.png", "assets/vanderbilt.png", "assets/cowboys.png", "assets/eagles.png", "assets/fonts/Graduate-Regular.ttf"]).has(asset)) {
+  if (!new Set(["games.html", "games.js", "index.html", "app.js", "team-picker.js", "favorite-scheduler.js", "favorite-status.js", "favorite-upcoming.js", "display-size.js", "game-timing.js", "ball-position.js", "field-animation.js", "highlights.js", "basketball-shot.js", "basketball-shot-chart.js", "touchdown-celebrations.js", "touchdown-celebrations.css", "field-branding.js", "logo-contrast.js", "win-chance.js", "possession-branding.js", "scoring-style.js", "leader-layout.js", "team-record.js", "play-trajectory.js", "fbs-yardline-aliases.js", "drive-illustration.js", "drive-summary.js", "styles.css", "assets/arkansas.png", "assets/vanderbilt.png", "assets/cowboys.png", "assets/eagles.png", "assets/fonts/Graduate-Regular.ttf"]).has(asset)) {
     response.writeHead(404);
     response.end("Not found");
     return;
@@ -129,7 +129,8 @@ const server = createServer(async (request, response) => {
       return;
     }
     try {
-      sendJson(response, 200, await (pathname === "/api/games" ? gameBrowser.list(league, week, { date }) : gameBrowser.watch(league, id)));
+      sendJson(response, 200, await (pathname === "/api/games" ? gameBrowser.list(league, week, { date })
+        : gameBrowser.watch(league, id, { teamKey: url.searchParams.get("team") })));
     } catch {
       sendJson(response, 503, { error: "The game feed is unavailable right now. Please try again." });
     }

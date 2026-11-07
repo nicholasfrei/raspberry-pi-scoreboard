@@ -240,7 +240,8 @@ body {
 
 .game-meta { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; color: #adbac7; font-size: var(--type-detail); font-weight: 400; line-height: 1.5; letter-spacing: .015em; white-space: nowrap; }
 .game-meta [hidden] { display: none; }
-.game-meta #game-label, .game-meta #game-broadcast { flex: none; }
+.game-meta #game-label { flex: none; }
+.game-meta #game-broadcast { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-meta #game-venue { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .meta-divider { flex: none; color: #657663; }
 .status-pill { flex: none; }
@@ -343,13 +344,27 @@ body {
 .basketball-court[data-league="mens-college-basketball"] { --court-nba-display: none; --court-college-display: inline; }
 .court-nba-lines { display: var(--court-nba-display); }
 .court-college-lines { display: var(--court-college-display); }
-/* The direct-ancestry selector excludes the reflected SVG <use> shadow tree. */
-.basketball-court[data-basketball-shot-active] > g > #court-left-end > circle[cx="152.64"][cy="220"] { visibility: hidden; }
+/* Permanent dimensional goals replace the flat rim circles at both ends.
+   Inherited display also applies inside the reflected <use> shadow tree. */
+.court-flat-rim { display: none; }
 /* Painted keyline keeps team-colored lettering distinct from the wood,
    including colors that would otherwise blend into the court. */
 #field-logo { opacity: .32; }
 .field-conference-logo { opacity: .32; pointer-events: none; }
 .mount.is-basketball .highlight-art { display: none; }
+/* Use the court's existing side gutters; controls never resize the diagram. */
+.court-shot-toggle { position: absolute; top: 12px; right: 10px; width: calc(10% - 10px); min-height: 48px; padding: 10px 4px; font-size: var(--type-caption); cursor: pointer; }
+.court-shot-legend { position: absolute; top: 16px; left: 12px; width: calc(10% - 10px); display: grid; gap: 18px; font-size: var(--type-caption); line-height: 1.25; }
+.court-shot-team { display: grid; gap: 3px; }
+.court-shot-team strong { border-left: 6px solid var(--shot-team-color); padding-left: 6px; color: #f5f4eb; }
+.court-shot-team span { color: var(--paper); }
+.court-shot-key { white-space: pre-line; color: #f5f4eb; line-height: 1.6; }
+.court-shot-note { position: absolute; top: 70px; right: 10px; width: calc(10% - 10px); margin: 0; color: var(--muted); font-size: var(--type-caption); line-height: 1.3; overflow-wrap: anywhere; }
+.court-shot-detail { position: absolute; left: 12%; right: 12%; bottom: 16px; margin: 0; padding: 10px 14px; border: 1px solid var(--panel-border); border-radius: 6px; background: var(--ink); color: #f5f4eb; font-size: var(--type-detail); line-height: 1.3; pointer-events: auto; }
+.court-shot-legend[hidden], .court-shot-note[hidden], .court-shot-detail[hidden] { display: none; }
+.court-shot { cursor: pointer; outline: none; }
+.court-shot circle:not(.court-shot-hit) { pointer-events: none; }
+.court-shot:focus-visible .court-shot-hit, .court-shot[aria-pressed="true"] .court-shot-hit { stroke: #70c9ff; stroke-width: 2; }
 
 .footer-bar {
   display: flex;
@@ -392,7 +407,9 @@ body {
 .next-label { color: var(--gold); font-size: var(--type-detail); font-weight: 700; letter-spacing: .1em; }
 .next-game strong { color: #f4f1e8; font-size: var(--type-detail); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 #next-detail, #next-predictor, #leader-predictor { color: #adbac7; font-size: var(--type-detail); font-weight: 400; line-height: 1.4; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
-#next-detail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+#next-detail { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-width: 0; }
+#next-detail > :not(.broadcast-badge) { flex: none; white-space: nowrap; }
+#next-detail .broadcast-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .win-chance-favorite { display: inline-block; padding: 3px 10px; border-radius: 5px; background: var(--win-chance-color); color: var(--win-chance-ink); font-weight: 700; }
 #leader-predictor[hidden] { display: none; }
 .feed-status { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; min-height: 29px; color: var(--muted); font-size: var(--type-caption); font-weight: 400; letter-spacing: .04em; text-align: right; }
@@ -504,7 +521,7 @@ body {
 .drive-content[hidden] { display: none; }
 #favorite-upcoming-list { list-style: none; margin: 14px 0 0; padding: 0; }
 .favorite-upcoming-item { border-bottom: 1px solid var(--panel-border); border-left: 3px solid transparent; }
-.favorite-upcoming-item:first-child { border: 0; border-left: 3px solid var(--gold); border-radius: 7px; background: #373e47; }
+.favorite-upcoming-item.is-selected { border-left-color: var(--upcoming-team-color, var(--gold)); border-radius: 7px; background: color-mix(in srgb, var(--upcoming-team-color, var(--gold)) 30%, var(--panel)); }
 .favorite-upcoming-content { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; padding: 18px 16px; border-radius: inherit; }
 a.favorite-upcoming-content { color: inherit; text-decoration: none; }
 a.favorite-upcoming-content:hover { background: #454e59; }
@@ -584,6 +601,8 @@ a.favorite-upcoming-content:focus-visible { outline: 3px solid var(--gold); outl
 .footer-bar:has(.game-leaders:not([hidden])) #next-predictor { grid-area: predictor; }
 .footer-bar:has(.game-leaders:not([hidden])) #next-detail { justify-content: center; text-align: center; }
 .footer-bar:has(.game-leaders:not([hidden])) #next-predictor { text-align: right; }
+.footer-bar:has(.game-leaders:not([hidden])) #next-opponent,
+.footer-bar:has(.game-leaders:not([hidden])) #next-predictor { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* If score text uses the spare space, prioritize leaders and feed status. */
 @container footer (max-height: 305px) {
   .footer-bar:has(.game-leaders:not([hidden])) .next-game { display: none; }

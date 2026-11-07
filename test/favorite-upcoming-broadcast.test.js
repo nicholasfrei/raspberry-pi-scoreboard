@@ -4,7 +4,9 @@ import { createFavoriteSchedules } from "../src/favorite-schedules.js";
 import { favoriteUpcomingGames, renderFavoriteUpcoming } from "../public/favorite-upcoming.js";
 
 function element(tagName) {
-  return { tagName, children: [], dataset: {}, attributes: {},
+  const classes = new Set();
+  return { tagName, children: [], dataset: {}, attributes: {}, style: { values: {}, setProperty(key, value) { this.values[key] = value; } },
+    classList: { add(name) { classes.add(name); }, contains(name) { return classes.has(name); } },
     replaceChildren(...children) { this.children = children; },
     append(...children) { this.children.push(...children); },
     setAttribute(key, value) { this.attributes[key] = value; },
@@ -61,6 +63,20 @@ test("favorites upcoming omits missing or invalid broadcasts without separators 
   for (const schedule of [undefined, { games: [] }, { stale: true }]) {
     assert.equal(channel(render(schedule)), undefined);
   }
+});
+
+test("the displayed upcoming game, not the first row, receives its team's tint", () => {
+  const arkansas = { ...favorite, color: "#9d2235" };
+  const other = { key: "college-football:99", name: "Other" };
+  const rows = favoriteUpcomingGames([other, arkansas], {
+    [other.key]: { games: [{ ...game, id: "other", selectedTeam: { id: "99" } }] },
+    [arkansas.key]: { games: [game] },
+  });
+  const list = element("ol");
+  renderFavoriteUpcoming(list, rows, { document, kickoffText, selectedGame: game });
+  assert.equal(list.children[0].classList.contains("is-selected"), false);
+  assert.equal(list.children[1].classList.contains("is-selected"), true);
+  assert.equal(list.children[1].style.values["--upcoming-team-color"], "#9d2235");
 });
 
 test("favorites upcoming treats channel names as safe text and retains stale schedule channels", () => {

@@ -14,23 +14,31 @@ function byStart(a, b) {
   return startTime(a) - startTime(b) || 0;
 }
 
-/** One next scheduled game per favorite, across leagues; unknown schedules sort last. */
+function byGame(a, b) {
+  return Number(b?.state === "live") - Number(a?.state === "live") || byStart(a, b);
+}
+
+function gameText(game, kickoffText) {
+  return game.state === "live" ? `LIVE${game.status ? ` · ${game.status}` : ""}` : kickoffText(game);
+}
+
+/** One current or next game per favorite, across leagues; live first, unknown schedules last. */
 export function favoriteUpcomingGames(favorites, schedules = {}) {
   return (favorites ?? []).map((team, index) => {
     const schedule = schedules[team.key];
     const league = String(team.key).split(":")[0];
     const identity = favoriteTeam(team);
     const game = (schedule?.games ?? []).filter((game) => game.league === league
-      && game.state === "scheduled" && belongsTo(game, identity)).sort(byStart)[0] ?? null;
+      && ["live", "scheduled"].includes(game.state) && belongsTo(game, identity)).sort(byGame)[0] ?? null;
     const opponent = game && [game.selectedTeam, game.opponent].find((candidate) => !belongsTo({ selectedTeam: candidate }, identity));
     const favoriteIsSelected = game && belongsTo({ selectedTeam: game.selectedTeam }, identity);
     const home = Boolean(game && (favoriteIsSelected ? game.homeAway !== "away" : game.homeAway === "away"));
     return { team, game, opponent, home, league: LEAGUES[league] ?? league,
       loaded: Array.isArray(schedule?.games), stale: Boolean(schedule?.stale), index };
-  }).sort((a, b) => Number(!a.game) - Number(!b.game) || byStart(a.game, b.game) || a.index - b.index);
+  }).sort((a, b) => Number(!a.game) - Number(!b.game) || byGame(a.game, b.game) || a.index - b.index);
 }
 
-export function renderFavoriteUpcoming(container, rows, { document, kickoffText }) {
+export function renderFavoriteUpcoming(container, rows, { document, kickoffText, selectedGame = null }) {
   container.replaceChildren();
   if (!rows.length) {
     const message = document.createElement("li");
@@ -45,12 +53,16 @@ export function renderFavoriteUpcoming(container, rows, { document, kickoffText 
     const item = document.createElement("li");
     item.className = "favorite-upcoming-item";
     item.dataset.favoriteKey = team.key;
+    if (game && selectedGame && String(game.id) === String(selectedGame.id) && game.league === selectedGame.league) {
+      item.classList.add("is-selected");
+      if (/^#[0-9a-f]{6}$/i.test(team.color ?? "")) item.style.setProperty("--upcoming-team-color", team.color);
+    }
     const content = document.createElement(game ? "a" : "div");
     content.className = "favorite-upcoming-content";
     if (game) {
-      const href = `/?league=${encodeURIComponent(game.league)}&game=${encodeURIComponent(game.id)}`;
+      const href = `/?league=${encodeURIComponent(game.league)}&game=${encodeURIComponent(game.id)}&team=${encodeURIComponent(team.key)}`;
       content.href = href;
-      content.setAttribute("aria-label", `Open ${team.name ?? team.mascot ?? team.key} ${home || game.neutralSite ? "vs" : "at"} ${opponent?.name ?? opponent?.shortName ?? "Opponent TBD"}, ${kickoffText(game)}${broadcast ? `, ${broadcast}` : ""}`);
+      content.setAttribute("aria-label", `Open ${team.name ?? team.mascot ?? team.key} ${home || game.neutralSite ? "vs" : "at"} ${opponent?.name ?? opponent?.shortName ?? "Opponent TBD"}, ${gameText(game, kickoffText)}${broadcast ? `, ${broadcast}` : ""}`);
       const selectGame = () => {
         try { sessionStorage.removeItem(WATCHED_GAME_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
         content.href = `${href}&previewUntil=${Date.now() + WATCHED_GAME_PREVIEW_MS}`;
@@ -78,7 +90,7 @@ export function renderFavoriteUpcoming(container, rows, { document, kickoffText 
     matchup.textContent = game ? `${game.neutralSite || home ? "vs" : "@"} ${opponent?.name ?? opponent?.shortName ?? "Opponent TBD"}` : "";
     const start = document.createElement("span");
     start.className = "favorite-upcoming-start";
-    start.textContent = game ? kickoffText(game) : loaded ? "No upcoming game listed"
+    start.textContent = game ? gameText(game, kickoffText) : loaded ? "No live or upcoming game listed"
       : stale ? "Schedule unavailable · retrying" : "Loading schedule…";
     content.append(identity, matchup, start);
     if (broadcast) {

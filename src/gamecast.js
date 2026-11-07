@@ -1,6 +1,6 @@
 import { normalizeGame } from "./scoreboard.js";
 import { gameHighlights } from "./highlights.js";
-import { matchupPredictor } from "./game-details.js";
+import { matchupPredictor, liveWinProbability } from "./game-details.js";
 import { acceptedPenalty, textIntentionalGrounding } from "./penalty.js";
 import { kickPosition } from "./kick-position.js";
 import { comparePlays } from "./play-order.js";
@@ -19,31 +19,6 @@ function recentPlays(summary) {
     if (play.id && play.text) byId.set(play.id, play);
   }
   return [...byId.values()].sort(comparePlays);
-}
-
-function liveWinProbability(points, game) {
-  if (game.state !== "live" || !Array.isArray(points)) return null;
-  let point = null;
-  for (let index = points.length - 1; index >= 0; index--) {
-    const entry = points[index];
-    const home = Number(entry?.homeWinPercentage);
-    const tie = Number(entry?.tiePercentage ?? 0);
-    if (Number.isFinite(home) && home >= 0 && home <= 1
-        && Number.isFinite(tie) && tie >= 0 && tie <= 1 && home + tie <= 1.001) {
-      point = entry;
-      break;
-    }
-  }
-  if (!point) return null;
-
-  const home = Number(point.homeWinPercentage);
-  const tie = Number(point.tiePercentage ?? 0);
-  const away = Math.max(0, 1 - home - tie);
-  return {
-    selectedTeam: (game.homeAway === "home" ? home : away) * 100,
-    opponent: (game.homeAway === "home" ? away : home) * 100,
-    source: "ESPN Win Probability",
-  };
 }
 
 function driveSummary(drive, orderedPlays, scoringTeams, home, away, league) {

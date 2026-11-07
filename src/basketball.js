@@ -1,6 +1,7 @@
 import { normalizeGame } from "./scoreboard.js";
-import { broadcastNetworks, matchupPredictor } from "./game-details.js";
+import { broadcastNetworks, matchupPredictor, liveWinProbability } from "./game-details.js";
 import { comparePlays } from "./play-order.js";
+import { normalizeBasketballShot } from "./basketball-shots.js";
 
 export const BASKETBALL_LEAGUES = ["nba", "mens-college-basketball"];
 export const isBasketballLeague = (league) => BASKETBALL_LEAGUES.includes(league);
@@ -19,17 +20,29 @@ function numericValue(value) {
 }
 
 function eventCategory(play) {
-  const type = play.type?.text ?? "";
-  const text = play.text ?? "";
+  const words = (value) => typeof value === "string" ? value.replace(/([a-z])([A-Z])/g, "$1 $2") : "";
+  const type = words(play.type?.text);
+  const text = words(play.text);
   const description = `${type} ${text}`;
+  // Challenge results describe timeout accounting, not a new timeout.
+  if (/coach['’]?s challenge/i.test(description)) return "play";
+  if (/\btime[\s-]?out\b/i.test(description)) return "timeout";
+  // ESPN's Traveling type omits "turnover"; its play text includes it.
+  // Check before fouls so an Offensive Foul Turnover is not just a foul.
+  if (/\bturnover\b/i.test(description) || /^travel(?:ing|ling)$/i.test(type)) return "turnover";
   if (/free[\s-]?throw/i.test(description)) return "free-throw";
-  if (/foul/i.test(type) || /\b(?:foul|shooting foul)\b/i.test(text)) return "foul";
-  if (/rebound/i.test(type)) return "rebound";
+  const shotType = /shot|lay[ -]?up|dunk|jumper|field goal/i.test(type);
+  if (/foul/i.test(type) || !shotType && /\bfoul\b/i.test(text)) return "foul";
+  if (/rebound/i.test(type) || !shotType && /\brebound\b/i.test(text)) return "rebound";
   if (/block(?:ed)?\s*shot/i.test(type)) return "play";
-  if (numericValue(play.scoreValue) === 3 || /\b3[- ]?(?:pt|point(?:er)?)\b|\bthree[- ]point(?:er)?\b/i.test(description)) {
+  if (numericValue(play.scoreValue) === 3 && /shot|lay[ -]?up|dunk|jumper|field goal/i.test(description)
+      || /\b3[- ]?(?:pt|point(?:er)?)\b|\bthree[- ]point(?:er)?\b/i.test(description)) {
     return "three-pointer";
   }
-  if (/shot|layup|dunk|jumper|jump shot|field goal/i.test(type)) return "field-goal";
+  if (/\bdunk\b/i.test(description)) return "dunk";
+  if (/shot|lay[ -]?up|jumper|jump shot|field goal/i.test(description)) return "field-goal";
+  if (/\bfoul\b/i.test(text)) return "foul";
+  if (/\brebound\b/i.test(text)) return "rebound";
   return "play";
 }
 
@@ -82,6 +95,7 @@ function normalizePlays(summary, homeId, awayId) {
       awayScore,
       homeScore,
       teamId: [homeId, awayId].includes(explicitTeam) ? explicitTeam : null,
+      shot: normalizeBasketballShot(play),
       participants,
       wallclock: typeof play.wallclock === "string" ? play.wallclock : null,
     };
@@ -142,11 +156,27 @@ function statLeaders(summary, teamIds) {
   }));
 }
 
-function scoringHighlights(plays) {
+function basketballHighlights(plays) {
   return plays.flatMap((play) => {
-    if (!play.scoring || !play.scoringTeamId) return [];
-    const kind = play.eventCategory === "three-pointer" ? "basketball-three-pointer" : "basketball-score";
-    return [{ id: play.id, sequence: play.sequenceNumber, kind, teamId: play.scoringTeamId,
+    let kind;
+    let teamId = play.teamId;
+    const description = `${play.type ?? ""} ${play.text}`.replace(/([a-z])([A-Z])/g, "$1 $2");
+    const missed = /\bmiss(?:ed|es)?\b|\bblock(?:ed|s)?\b|\b(?:not|no)\s+(?:a\s+)?(?:make|made|basket|shot)\b/i.test(description);
+    if (["timeout", "turnover"].includes(play.eventCategory)) {
+      kind = `basketball-${play.eventCategory}`;
+    } else if (play.eventCategory === "free-throw" && missed) {
+      kind = "basketball-free-throw-missed";
+    } else {
+      // Score corrections can land on timeouts, rebounds or fouls. Only
+      // actual made shots may produce a scoring celebration.
+      if (!["field-goal", "three-pointer", "dunk", "free-throw"].includes(play.eventCategory)
+          || missed || !(play.scoring || /\b(?:made|makes)\b/i.test(play.text))) return [];
+      teamId = play.scoringTeamId ?? play.teamId;
+      if (!teamId) return [];
+      kind = { "three-pointer": "basketball-three-pointer", dunk: "basketball-dunk",
+        "free-throw": "basketball-free-throw" }[play.eventCategory] ?? "basketball-score";
+    }
+    return [{ id: play.id, sequence: play.sequenceNumber, kind, teamId,
       detail: play.text, occurredAt: play.wallclock }];
   }).slice(-20);
 }
@@ -207,8 +237,8 @@ export function enrichBasketballGame(game, summary) {
       lastPlayType: latest?.type ?? "",
       scoringType: latest?.eventCategory ?? null,
       scoring: Boolean(latest?.scoring),
-      turnover: /turnover/i.test(latest?.type ?? ""),
-      pause: /timeout|end period|end of half|end of game/i.test(latest?.type ?? ""),
+      turnover: latest?.eventCategory === "turnover",
+      pause: latest?.eventCategory === "timeout" || /end period|end of half|end of game/i.test(latest?.type ?? ""),
       possessionTeamId: null,
     },
     possessionTeamId: null,
@@ -216,11 +246,11 @@ export function enrichBasketballGame(game, summary) {
     drives: [],
     currentDriveId: null,
     leaders: statLeaders(summary, [away.id, home.id]),
-    highlights: scoringHighlights(plays),
+    highlights: basketballHighlights(plays),
     latestPlaySequence: latestSequence,
     latestPlayOrder: plays.map((play) => play.id),
     plays,
-    liveWinProbability: null,
+    liveWinProbability: liveWinProbability(summary.winprobability, updated),
     matchupPredictor: matchupPredictor(summary.predictor, updated),
   };
 }

@@ -66,10 +66,11 @@ uniformly for preview.
   hold. Reloading preserves the hold within the browser session; selecting a
   game again resets it. Direct game links start the preview on the first fresh
   scheduled response when no selection deadline is available.
-- **Final-game panel:** use **Upcoming Games** / **Play-by-Play** in the panel
-  header to switch between upcoming favorites and the completed game's plays.
-  The choice is saved on this device across refreshes and final games. Live
-  games still show play-by-play, and pregame countdowns show upcoming favorites.
+- **Live/final-game panel:** use **Upcoming Games** / **Play-by-Play** in the panel
+  header to switch between favorite matchups and the current game's plays.
+  The list includes each favorite's live game first, or its next scheduled game.
+  The choice is saved on this device across refreshes and games. Pregame
+  countdowns always show favorite matchups.
 - **Recorded-game demos:** step through bundled NFL and college games to
   inspect scores, penalties, field position, and highlight behavior.
 - **Basketball support:** search and add NBA or NCAAM · FBS teams, or configure

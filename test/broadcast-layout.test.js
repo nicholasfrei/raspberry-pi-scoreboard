@@ -25,7 +25,7 @@ function element() {
   };
 }
 
-function gameView() {
+function gameView(watchedGame = null) {
   const nodes = new Map();
   const querySelector = (selector) => {
     if (!nodes.has(selector)) nodes.set(selector, element());
@@ -44,7 +44,8 @@ function gameView() {
   });
   const updateGameSource = source.slice(source.indexOf("function matchupTeamName("), source.indexOf("function updateCountdown("));
   const updateGame = runInNewContext(`${updateGameSource}; updateGame`, {
-    document, elements, watchedGame: null, updateCountdown: noop, updatePossession: noop, renderNextDetails,
+    document, elements, watchedGame, updateCountdown: noop, updatePossession: noop, renderNextDetails,
+    basketballShotChart: { update: noop },
     renderLeaders: noop, renderTeam: noop, updateField: noop, renderDrives: noop, setStatus: noop,
     kickoffText: () => "MON, OCT 26 · 7:15 PM", formatDate: () => "MON, OCT 26", halftimeCountdown,
   });
@@ -156,7 +157,7 @@ test("Next Up names both full teams in away-at-home order and badges the TV chan
 
 test("Next Up builds full names from team location and mascot when display names are missing", () => {
   const { updateGame, elements } = gameView();
-  updateGame({ ...game, state: "live" }, {
+  updateGame({ ...game, state: "final" }, {
     state: "scheduled", homeAway: "away",
     selectedTeam: { location: "Chicago", mascot: "Bears", shortName: "Bears" },
     opponent: { location: "Seattle", mascot: "Seahawks", shortName: "Seahawks" },
@@ -167,7 +168,37 @@ test("Next Up builds full names from team location and mascot when display names
   assert.equal(elements.nextDetail.children[2].textContent, "TBD");
 });
 
-test("the live win probability in Next Up refreshes with each field update", () => {
+for (const league of ["nfl", "college-football", "nba", "mens-college-basketball"]) {
+  for (const route of ["favorites", "upcoming", "scores previous week", "scores current week", "scores future week"]) {
+    test(`${league} ${route}: scheduled uses its own predictor, live uses its own probability, final advances`, () => {
+      const { updateGame, elements, querySelector } = gameView(route === "favorites" ? null : { id: "opened" });
+      const current = { ...game, league, homeAway: "home", state: "scheduled",
+        selectedTeam: { id: "A", name: "Team A", abbreviation: "A" },
+        opponent: { id: "B", name: "Team B", abbreviation: "B" }, broadcasts: ["ESPN"],
+        matchupPredictor: { selectedTeam: 20, opponent: 80, source: "ESPN Analytics" } };
+      const next = { ...current, opponent: { id: "C", name: "Team C", abbreviation: "C" },
+        broadcasts: ["KUNP 16", "BlazerVision", "DAZN SAS"],
+        matchupPredictor: { selectedTeam: 60, opponent: 40, source: "ESPN Analytics" } };
+      updateGame(current, next);
+      assert.equal(querySelector(".next-label").textContent, "MATCHUP");
+      assert.equal(elements.nextOpponent.textContent, "Team B @ Team A");
+      assert.equal(querySelector("#next-predictor").textContent, "Win chance: A 20.0% · B 80.0%");
+      updateGame({ ...current, state: "live", liveWinProbability: { selectedTeam: 70, opponent: 30 } }, next);
+      assert.equal(elements.nextOpponent.textContent, "Team B @ Team A");
+      assert.equal(querySelector("#next-predictor").textContent, "Win probability: A 70.0% · B 30.0%");
+      updateGame({ ...current, state: "final" }, next);
+      assert.equal(querySelector(".next-label").textContent, "NEXT UP");
+      assert.equal(elements.nextOpponent.textContent, "Team C @ Team A");
+      assert.equal(querySelector("#next-predictor").textContent, "Win chance: A 60.0% · C 40.0%");
+      assert.equal(elements.nextDetail.children[2].title, "KUNP 16 / BlazerVision / DAZN SAS");
+      updateGame({ ...current, state: "final" }, null);
+      assert.equal(elements.nextOpponent.textContent, "NO NEXT GAME LISTED");
+      assert.equal(querySelector("#next-predictor").textContent, "Win chance: no game listed");
+    });
+  }
+}
+
+test("the live matchup win probability refreshes with each field update", () => {
   const { updateGame, querySelector } = gameView();
   const liveGame = {
     ...game,
@@ -240,6 +271,12 @@ test("the broadcast layout preserves the boxed channel, full drive list, and com
   assert.doesNotMatch(html, /field-heading|field-direction|field-legend|field-drive-caption|THE FIELD/);
   assert.doesNotMatch(source, /#field-direction/);
   assert.match(css, /\.footer-bar\s*\{[^}]*flex: 1 0 0;/);
+  assert.match(css, /#next-detail\s*\{[^}]*flex-wrap: nowrap;/,
+    "multiple TV channels must not create another footer line");
+  assert.match(css, /#next-detail \.broadcast-badge\s*\{[^}]*min-width: 0;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/,
+    "the channel badge shrinks with an ellipsis instead of pushing the updated status off screen");
+  assert.match(css, /\.game-meta #game-broadcast\s*\{[^}]*min-width: 0;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/,
+    "long header TV listings must not increase the scoreboard height either");
   assert.match(source, /const plays = selected \? \[\.\.\.selected\.plays\]\.reverse\(\)/);
   assert.match(source, /game\.sport === "basketball" \? \[\.\.\.\(game\.plays \?\? \[\]\)\]\.reverse\(\)/);
   for (const metric of ["attempts", "yards", "touchdowns", "interceptions", "fumbles"]) {

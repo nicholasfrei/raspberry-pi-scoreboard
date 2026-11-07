@@ -176,6 +176,79 @@ test("bad leagues, game IDs and mismatched summaries never load an unrelated gam
   await assert.rejects(browser.watch("nfl", "123"), /Mismatched game/);
 });
 
+for (const league of ["nfl", "college-football", "nba", "mens-college-basketball"]) {
+  test(`${league}: a watched game advances its footer schedule on the first fresh final`, async () => {
+    let time = Date.parse("2026-11-07T18:00Z");
+    const current = event("200", "2026-11-07T17:00Z", [1, 2], "in");
+    const next = event("201", "2026-11-14T17:00Z", [1, 2]);
+    const browser = createGameBrowser({ now: () => time, fetchImpl: async (url) => {
+      if (url.includes("/schedule?")) return { ok: true, json: async () => ({ events: [current, next] }) };
+      const id = new URL(url).searchParams.get("event");
+      if (id) return { ok: true, json: async () => ({ header: id === current.id ? current : next }) };
+      return { ok: false, status: 503 };
+    } });
+    const live = await browser.watch(league, current.id);
+    assert.equal(live.spotlight.state, "live");
+    assert.equal(live.nextGame, null);
+    current.competitions[0].status.type.state = "post";
+    time += 16000;
+    const final = await browser.watch(league, current.id);
+    assert.equal(final.spotlight.state, "final");
+    assert.equal(final.nextGame.id, next.id);
+  });
+
+  test(`${league}: completed Scores games load the selected team's next unplayed matchup, including away favorites`, async () => {
+    const previous = event("100", "2026-10-24T16:00Z", [2, 3], "post");
+    const latest = event("101", "2026-10-31T16:00Z", [2, 3], "post");
+    const next = event("102", "2026-11-07T16:00Z", [2, 3]);
+    const later = event("103", "2026-11-14T16:00Z", [2, 3]);
+    for (const entry of [previous, latest, next, later]) {
+      entry.season = { year: 2026 };
+      entry.competitions[0].competitors[1].team.abbreviation = "AWY";
+    }
+    const calls = [];
+    let scheduleFails = false, summaryFails = false, noNext = false;
+    const browser = createGameBrowser({ fetchImpl: async (url) => {
+      calls.push(url);
+      if (url.includes("/schedule?")) {
+        assert.match(url, /teams\/[12]\/schedule\?season=2026$/);
+        return { ok: !scheduleFails, json: async () => ({ events: noNext ? [latest, previous] : [later, latest, next, previous] }) };
+      }
+      const id = new URL(url).searchParams.get("event");
+      const header = [previous, latest, next].find((entry) => entry.id === id);
+      if (header) return { ok: !(id === next.id && summaryFails), json: async () => ({ header,
+        predictor: { homeTeam: { id: "1", gameProjection: "65" }, awayTeam: { id: "2", gameProjection: "35" } } }) };
+      return { ok: false, status: 503 };
+    } });
+    for (const id of [previous.id, latest.id]) {
+      const result = await browser.watch(league, id, { teamKey: `${league}:awy` });
+      assert.equal(result.spotlight.selectedTeam.id, "2");
+      assert.equal(result.nextGame.id, next.id);
+      assert.equal(result.nextGame.selectedTeam.id, "2");
+      assert.equal(result.nextGame.matchupPredictor.selectedTeam, 35);
+    }
+    const count = calls.filter((url) => url.includes("/schedule?")).length;
+    const future = await browser.watch(league, next.id, { teamKey: `${league}:2` });
+    assert.equal(future.spotlight.matchupPredictor.selectedTeam, 35);
+    assert.equal(calls.filter((url) => url.includes("/schedule?")).length, count,
+      "future game predictions must not load or substitute a later game");
+    summaryFails = true;
+    const missingOdds = await browser.watch(league, previous.id, { teamKey: `${league}:2` });
+    assert.equal(missingOdds.nextGame.id, next.id);
+    assert.equal(missingOdds.nextGame.matchupPredictor, undefined);
+    assert.equal(missingOdds.nextGameDetailsUnavailable, true);
+    scheduleFails = true;
+    const unavailable = await browser.watch(league, latest.id, { teamKey: `${league}:2` });
+    assert.equal(unavailable.nextGame, null);
+    assert.equal(unavailable.nextGameDetailsUnavailable, true);
+    scheduleFails = false;
+    noNext = true;
+    const ended = await browser.watch(league, previous.id, { teamKey: "other-league:2" });
+    assert.equal(ended.spotlight.selectedTeam.id, "1", "a different league's favorite cannot select the away team");
+    assert.equal(ended.nextGame, null);
+  });
+}
+
 test("a failed first load retries, and an empty valid slate is not a feed error", async () => {
   let calls = 0;
   const browser = createGameBrowser({ fetchImpl: async () => ({ ok: true,

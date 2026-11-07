@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBasketballShot } from "../public/basketball-shot.js";
+import { BASKETBALL_GOALS, basketballShotGeometry, createBasketballGoal, createBasketballShot } from "../public/basketball-shot.js";
+import { basketballShotPosition } from "../public/basketball-shot-chart.js";
 
 class SvgElement {
   constructor(name, ownerDocument) {
@@ -54,19 +55,24 @@ function ballPosition(ball) {
   return { x: Number(match[1]), y: Number(match[2]) };
 }
 
+function shotGroup(svg) {
+  return svg.children[0].children.find((child) => "data-shot-flight" in child.attributes).children[0];
+}
+
 test("draws a visible ball and layered rim, arcs to the supplied rim and drops through", () => {
   const { svg, shot, frame, frames } = fixture();
   let completed = 0;
   assert.equal(shot.start({ geometry, durationMs: 1000, onComplete: () => completed++ }), true);
   assert.ok("data-basketball-shot-active" in svg.attributes);
   assert.equal(svg.children.length, 1);
-  const group = svg.children[0];
+  const goal = svg.children[0];
+  const group = shotGroup(svg);
   assert.equal(group.attributes["aria-hidden"], "true");
   assert.equal(group.attributes["pointer-events"], "none");
-  assert.deepEqual(group.children.map((child) => child.name), ["ellipse", "polygon", "polygon", "path", "path", "path", "g", "path", "path"]);
-  assert.deepEqual(group.children.map((child) => child.attributes["data-shot-net"]
-    ?? child.attributes["data-shot-rim"] ?? ("data-shot-ball" in child.attributes ? "ball" : null)).slice(4),
-  ["rear", "back", "ball", "front", "front"]);
+  assert.deepEqual(group.children.map((child) => child.name), ["ellipse", "g"]);
+  assert.deepEqual(goal.children.map((child) => child.attributes["data-shot-net"]
+    ?? child.attributes["data-shot-rim"] ?? ("data-shot-flight" in child.attributes ? "flight" : null)).slice(3),
+  ["rear", "back", "flight", "front", "front"]);
   const ball = group.children.find((child) => "data-shot-ball" in child.attributes);
   assert.equal(ball.children[0].name, "circle");
   const outline = ball.children[0].attributes;
@@ -105,7 +111,7 @@ test("floor shadow follows a straight court path, holds at the hoop, and is remo
   const { svg, shot, frame, frames } = fixture();
   let completed = 0;
   shot.start({ geometry: input, durationMs: 1000, onComplete: () => completed++ });
-  const group = svg.children[0];
+  const group = shotGroup(svg);
   const shadow = group.children[0];
   assert.equal(shadow.name, "ellipse");
   assert.ok("data-shot-shadow" in shadow.attributes);
@@ -203,9 +209,9 @@ test("projected backboard and connector fit the actual court viewport", () => {
 test("front net strands remain below the rim and overlap the ball inside the net", () => {
   const { svg, shot, frame } = fixture();
   shot.start({ geometry, durationMs: 1000 });
-  const group = svg.children[0];
+  const group = shotGroup(svg);
   const ball = group.children.find((child) => "data-shot-ball" in child.attributes);
-  const frontNet = group.children.find((child) => child.attributes["data-shot-net"] === "front");
+  const frontNet = svg.children[0].children.find((child) => child.attributes["data-shot-net"] === "front");
   const stroke = Number(frontNet.attributes["stroke-width"]);
   const segments = [...frontNet.attributes.d.matchAll(/M ([^ ]+) ([^ ]+) L ([^ ]+) ([^ ]+)/g)]
     .map((match) => match.slice(1).map(Number));
@@ -236,7 +242,7 @@ test("preserves velocity at rim entry and stays within the opening and tapered n
   for (const input of inputs) {
     const { svg, shot, frame } = fixture();
     shot.start({ geometry: input, durationMs: 1000 });
-    const ball = svg.children[0].children.find((child) => "data-shot-ball" in child.attributes);
+    const ball = shotGroup(svg).children.find((child) => "data-shot-ball" in child.attributes);
     frame(0);
     const dt = 0.001;
     frame(720 - dt);
@@ -293,14 +299,14 @@ test("stop and restart cancel only the module's overlay and pending frame", () =
   let completed = 0;
   shot.start({ geometry, onComplete: () => completed++ });
   const first = svg.children[1];
-  assert.ok("data-shot-shadow" in first.children[0].attributes);
+  assert.ok("data-shot-shadow" in first.children[5].children[0].children[0].attributes);
   shot.start({ geometry });
   assert.equal(first.parent, null);
   assert.equal(svg.children.length, 2);
   assert.equal(frames.size, 1);
   assert.ok("data-basketball-shot-active" in svg.attributes);
   const second = svg.children[1];
-  assert.ok("data-shot-shadow" in second.children[0].attributes);
+  assert.ok("data-shot-shadow" in second.children[5].children[0].children[0].attributes);
   shot.stop();
   shot.stop();
   assert.equal(second.parent, null);
@@ -386,5 +392,73 @@ test("requires explicit finite geometry and preserves a running shot on invalid 
   frame(0);
   frame(100);
   assert.equal(svg.children[0], original);
-  assert.notEqual(ballPosition(original.children.find((child) => "data-shot-ball" in child.attributes)).x, geometry.start.x);
+  assert.notEqual(ballPosition(shotGroup(svg).children.find((child) => "data-shot-ball" in child.attributes)).x, geometry.start.x);
+});
+
+test("both permanent goals survive completion, dismissal and reduced motion; only the ball is temporary", () => {
+  const { svg, shot, frame, reduce } = fixture();
+  const inputs = Object.values(BASKETBALL_GOALS);
+  const goals = inputs.map((geometry) => createBasketballGoal({ svg, geometry }));
+  assert.equal(svg.children.length, 2);
+  assert.ok(goals.every(({ layer }) => layer.children.length === 0), "no idle basketball");
+  for (const [index, goal] of goals.entries()) {
+    const input = { ...geometry, ...inputs[index], dropY: inputs[index].rim.y + 40, ballRadius: inputs[index].rimWidth * 0.2 };
+    shot.start({ geometry: input, goal, durationMs: 1000 });
+    assert.equal(svg.children.length, 2, "does not create replacement equipment");
+    assert.equal(goal.layer.children.length, 1);
+    frame(0);
+    frame(1000);
+    assert.equal(goal.layer.children.length, 0);
+    assert.equal(svg.children.length, 2);
+    shot.start({ geometry: input, goal });
+    shot.stop();
+    assert.equal(goal.layer.children.length, 0);
+  }
+  reduce();
+  assert.equal(shot.start({ geometry, goal: goals[0] }), false);
+  assert.equal(svg.children.length, 2);
+  assert.ok(goals.every(({ layer }) => layer.children.length === 0));
+  const leftBoard = points(goals[0].group.children[0]);
+  const rightBoard = points(goals[1].group.children[0]);
+  for (let i = 0; i < leftBoard.length; i++) {
+    close(rightBoard[i][0], 1000 - leftBoard[i][0]);
+    close(rightBoard[i][1], leftBoard[i][1]);
+  }
+});
+
+test("shot launches exactly at the plotted location and enters the correct net for both teams", () => {
+  const away = { id: "a" }, home = { id: "h" };
+  for (const homeAway of ["away", "home"]) {
+    const game = { homeAway, selectedTeam: homeAway === "home" ? home : away, opponent: homeAway === "home" ? away : home };
+    for (const side of ["away", "home"]) {
+      for (const coordinate of [{ x: 25, y: 1.25 }, { x: 0, y: -4 }, { x: 50, y: 90 }, { x: 13, y: 27 }]) {
+        const play = { teamId: side === "home" ? "h" : "a", shot: { made: true, pointsAttempted: 2, coordinate } };
+        const input = basketballShotGeometry(play, game);
+        assert.deepEqual(input.start, basketballShotPosition(coordinate, side));
+        assert.deepEqual(input.rim, BASKETBALL_GOALS[side].rim);
+        const { svg, shot, frame } = fixture();
+        const goal = createBasketballGoal({ svg, geometry: BASKETBALL_GOALS[side] });
+        shot.start({ geometry: input, goal, durationMs: 1000 });
+        const ball = goal.layer.children[0].children[1];
+        assert.deepEqual(ballPosition(ball), input.start);
+        frame(0);
+        frame(720);
+        assert.deepEqual(ballPosition(ball), input.rim);
+        frame(860);
+        const falling = ballPosition(ball);
+        assert.ok(falling.y > input.rim.y && falling.y < input.dropY);
+        assert.ok(Math.abs(falling.x - input.rim.x) + input.ballRadius < input.rimWidth * 0.35);
+      }
+    }
+  }
+});
+
+test("missing locations, unknown teams, misses and unknown results never invent an animated shot", () => {
+  const game = { homeAway: "home", selectedTeam: { id: "h" }, opponent: { id: "a" } };
+  const play = { teamId: "a", shot: { made: true, pointsAttempted: 3, coordinate: { x: 25, y: 22 } } };
+  for (const invalid of [null, { ...play, teamId: "other" }, { ...play, shot: null },
+    ...[null, { x: null, y: 2 }, { x: 51, y: 0 }].map((coordinate) => ({ ...play, shot: { ...play.shot, coordinate } })),
+    ...[false, null].map((made) => ({ ...play, shot: { ...play.shot, made } }))]) {
+    assert.equal(basketballShotGeometry(invalid, game), null);
+  }
 });

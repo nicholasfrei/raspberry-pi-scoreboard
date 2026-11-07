@@ -104,7 +104,7 @@ test("basketball summaries normalize complete play order, scoring, events and pr
   assert.equal(result.leaders[0].leaders.find((item) => item.teamId === "away").value, 21);
   assert.equal(result.leaders[1].leaders.find((item) => item.teamId === "away").name, "A. Passer");
   assert.equal(result.leaders[2].leaders.find((item) => item.teamId === "home").value, 6);
-  assert.deepEqual(result.highlights.map((item) => item.kind), ["basketball-score", "basketball-score", "basketball-three-pointer"]);
+  assert.deepEqual(result.highlights.map((item) => item.kind), ["basketball-free-throw", "basketball-score", "basketball-three-pointer"]);
   assert.equal(result.drives.length, 0);
   assert.equal(result.ball, null, "basketball must not invent a football-style possession spot");
 });
@@ -139,7 +139,7 @@ test("basketball play normalization uses period, sequence and score deltas for s
     "score snapshots can attribute a score when the play omits team.id");
   assert.deepEqual(result.highlights.map(({ id, kind, teamId }) => [id, kind, teamId]), [
     ["two", "basketball-score", "away"], ["three", "basketball-three-pointer", "away"],
-    ["free-throw", "basketball-score", "home"], ["overtime", "basketball-score", "home"],
+    ["free-throw", "basketball-free-throw", "home"], ["overtime", "basketball-score", "home"],
   ]);
 });
 
@@ -164,7 +164,7 @@ test("basketball categories match observed ESPN compact labels and parenthesized
     "scoreValue is the attempt value even when a free throw misses");
   assert.equal(result.plays.find(({ id }) => id === "missed-three").scoring, false,
     "scoreValue is the attempt value even when a field goal misses");
-  assert.deepEqual(result.highlights.map(({ id }) => id), ["compact-ft", "assist-text"]);
+  assert.deepEqual(result.highlights.map(({ id }) => id), ["compact-ft", "missed-ft", "assist-text"]);
   const audit = inspectBasketballGame(summary);
   assert.ok(audit.counts.assists > 0,
     "ESPN records assists as '(Name assists)', not only 'assisted by' text");
@@ -215,7 +215,7 @@ test("basketball normalization treats malformed or missing feed fields as unknow
     id: "malformed", sequenceNumber: null, text: "Play description unavailable", period: null,
     periodLabel: null, clock: null, type: null, eventCategory: "play", scoring: false,
     scoringTeamId: null, scoreValue: null, awayScore: null, homeScore: null, teamId: null,
-    participants: [], wallclock: null,
+    shot: null, participants: [], wallclock: null,
   });
   assert.deepEqual(result.leaders.map(({ category, leaders }) => [category, leaders]), [
     ["points", []], ["assists", []], ["rebounds", []],

@@ -121,6 +121,7 @@ test("midfield uses the color logo first and falls back without changing its siz
   const updateField = runInNewContext(`${logoCandidatesSource}\n${source.slice(start, end)}; updateField`, {
     document: { querySelector: view.node },
     fieldBranding: () => ({ color: "#123456", ink: "#FFFFFF" }),
+    basketballShotChart: { update() {} },
     fitEndzoneLabels() {}, updateBallMarkers() {},
   });
   const base = { ...game, selectedTeam: { ...game.selectedTeam, mascot: "Cowboys" },
@@ -194,6 +195,7 @@ test("both conference logos use dynamic artwork, fall back on failure, and clear
   const end = source.indexOf("\nfunction updateBallMarkers(game)", start);
   const updateField = runInNewContext(`${logoCandidatesSource}\n${source.slice(start, end)}; updateField`, {
     document: { querySelector: view.node }, fieldBranding: () => ({}), fitEndzoneLabels() {}, updateBallMarkers() {},
+    basketballShotChart: { update() {} },
   });
   const college = { ...game, league: "college-football", fieldConference: { name: "Big 12", logos: ["big12.png", "big12-dark.png"] },
     selectedTeam: { ...game.selectedTeam, mascot: "Utes" }, opponent: { ...game.opponent, mascot: "Razorbacks" } };

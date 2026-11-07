@@ -9,7 +9,7 @@ import { favoriteGameStatuses, statusFromFavoriteSchedule, favoriteTeam, belongs
 import { selectedFavorite } from "../public/team-picker.js";
 
 const gamesSource = (await readFile(new URL("../public/games.js", import.meta.url), "utf8"))
-  .replace(/^import .* from "\.\/favorite-scheduler.js";\n/m, "");
+  .replace(/^import .*;\n/gm, "");
 const appSource = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
 const upcomingSource = (await readFile(new URL("../public/favorite-upcoming.js", import.meta.url), "utf8"))
   .replace(/^import .*;\n/gm, "").replace(/^export /gm, "");
@@ -82,7 +82,7 @@ async function scoresCard(league, game, clock) {
   env.document.querySelector("#games-week-menu").hidden = true;
   const location = { pathname: "/games", search: `?league=${league}` };
   runInNewContext(gamesSource, { ...env, URL, URLSearchParams, Intl, AbortController, AbortSignal,
-    Date: clock.Date, location, sessionStorage: clock.storage, WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS,
+    Date: clock.Date, location, sessionStorage: clock.storage, WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS, favoriteTeam, belongsTo,
     history: { replaceState(_state, _title, url) { location.search = new URL(url, origin).search; } },
     fetch: async () => ({ ok: true, json: async () => ({ games: [game], week: 10, season: 2026,
       date: "20261106", currentDate: "20261106", refreshedAt: new Date(clock.now()).toISOString() }) }),
@@ -188,7 +188,7 @@ for (const league of ["nfl", "college-football", "nba", "mens-college-basketball
       assert.equal(target.searchParams.get("previewUntil"), String(clock.now() + WATCHED_GAME_PREVIEW_MS));
       const page = await dashboard(link.href, clock, remembered);
       await page.feed(game);
-      assert.ok(page.requests.includes(`/api/game?league=${league}&id=${game.id}`));
+      assert.ok(page.requests.includes(`/api/game?league=${league}&id=${game.id}&team=${encodeURIComponent(team.key)}`));
       assert.equal(page.navigations.length, 0, "automatic rotation must not interrupt the selection");
       clock.advance(WATCHED_GAME_PREVIEW_MS);
       await assertFavoriteReturn(page, clock, remembered);
@@ -206,7 +206,7 @@ for (const league of ["nfl", "college-football", "nba", "mens-college-basketball
     clock.advance(10 * 60_000); // Neither slow navigation nor a slow feed resets it.
     let page = await dashboard(card.href, clock, remembered);
     assert.equal(await page.feed(game), "fresh");
-    assert.ok(page.requests.includes(`/api/game?league=${league}&id=123`));
+    assert.ok(page.requests.includes(`/api/game?league=${league}&id=123&team=${encodeURIComponent(remembered.key)}`));
     clock.advance(20 * 60_000);
     assert.equal(page.navigations.length, 0, "live favorites cannot interrupt the preview");
     clock.unload();

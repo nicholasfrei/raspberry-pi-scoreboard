@@ -19,7 +19,7 @@ The field takes two-thirds of the gamecast width, with the full scrolling drive
 panel in the remaining third. Both panels share a **550px row** at the native
 1920 × 1200 canvas, including borders and inset; the 1206px-wide SVG viewport
 stays about **532px high** in replay, live, halftime, countdown and between-game
-views. The field has no heading, legend, or footer caption. It preserves its
+views. The football field has no heading, legend, or footer caption. It preserves its
 native **1000:440 aspect ratio** without stretching or cropping the field, logos,
 or markers. The footer takes the remaining height; a genuine Next Up matchup
 appears below the three game-leader columns when that height permits. With replay
@@ -31,9 +31,48 @@ row. A 12px bottom inset keeps the feed-status line inside the display.
 When a basketball favorite is explicitly configured, that same row switches to
 a branded court diagram and a full scrolling play-by-play list. Basketball does
 not show football markers, down-and-distance, or drive controls. Its three
-leader cards present points, assists, and rebounds. ESPN's play feed does not
-provide a consistently verified live court coordinate, so the court remains a
-schematic rather than inventing player or ball locations.
+leader cards present points, assists, and rebounds. The court is a schematic,
+not continuous tracking of players or the ball.
+
+### NBA shot chart
+
+NBA courts default to the **last field-goal attempt**, with a team-colored filled
+circle for a make and a hollow circle for a miss. The marker remains through
+timeouts, rebounds and free throws until the next field-goal attempt. **All shots**
+in the court's top-right gutter switches to every reported field-goal attempt
+from both teams, including overtime; the same button then says **Live** to return
+to the latest attempt. This preference stays across polls, game changes and page
+reloads until toggled back (or just for the page if browser storage is blocked).
+The controls use the existing button style without shrinking or covering the court.
+
+Away shots are always plotted toward the left basket, home shots toward the right,
+regardless of the selected favorite or quarter. ESPN's width/length coordinates
+are rotated into the 94 × 50 ft court using its four-foot baseline offset. These
+are reported shot locations, not inferred trajectories or physical team direction.
+Tap or keyboard-activate a marker to see its team, period, clock and play text;
+tap the detail or press Escape on a marker to dismiss it.
+
+The side key identifies each team and made/missed symbols. In All shots mode it
+also shows cumulative shot and free-throw makes/attempts from the visible play
+feed. Reported shots include heaves that may be excluded from official FG totals.
+Free throws are counted separately, not plotted at invented locations.
+Missing, out-of-court or placeholder coordinates and unknown results are omitted
+and reported as unavailable. An unlocated latest attempt clears the previous dot
+rather than presenting an older shot as current. Refreshes replace the chart from
+the current feed so corrections/removals take effect without duplicate dots. Replay
+uses only shots taken through its selected play, including when stepping backward.
+Existing feed-delay/offline notices apply to the last reported chart as well.
+Pregame, college basketball and football do not show these NBA-specific controls.
+Both backboards, rims and nets remain visible on the basketball court at all
+times. Only the basketball and its shadow appear during a made-score animation.
+The ball launches from the scoring play's reported location, using the same
+coordinate transform as its shot marker, and enters the corresponding net (away
+left, home right). The arc is illustrative, not a tracked flight path. Missing or
+invalid locations skip the ball animation rather than inventing a launch point;
+the score highlight still appears. Misses remain hollow circles with no ball
+animation. Makes retain filled shot markers. Reduced motion skips only the ball
+animation, not the goals. Score previews use an available reported made-shot
+location for the preview team, or omit the ball if none is available.
 
 ### Distance-first typography
 
@@ -77,13 +116,18 @@ space permits, and remains on its own when the upcoming matchup takes over for
 the countdown. The season is fetched dynamically; no particular matchup is hard-coded.
 
 During a pregame countdown, the play-by-play panel becomes **Favorites Upcoming**
-for every league. It lists each saved favorite's next scheduled matchup and start
-date/time in the display's timezone, mixing NFL, NCAAF, NBA and NCAAM favorites
-in soonest-first order. A known date with a TBD time appears after timed games on
+for every league. It lists each saved favorite's live game, or its next scheduled
+matchup and start date/time in the display's timezone, mixing NFL, NCAAF, NBA and
+NCAAM favorites. Live games appear first with a **LIVE** status; scheduled games
+follow in soonest-first order. A known date with a TBD time appears after timed games on
 that date; undated games and favorites without an upcoming game appear last.
 Missing schedules show loading/unavailable status rather than an invented start
 time, and stale listings are labeled. The list scrolls within the existing panel;
-normal drives/play-by-play return when the countdown ends and ESPN confirms play.
+normal drives/play-by-play return when the countdown ends and ESPN confirms play
+unless the saved panel preference is upcoming games. During live games (including
+halftime) and completed games, **Upcoming Games** / **Play-by-Play** switches between
+the list and plays. The choice survives score/schedule refreshes, game changes and
+page reloads; pregame always shows the list without changing that preference.
 
 The browser polls every **five minutes** normally, switching to **10 seconds**
 starting **five minutes before kickoff**, including while waiting for ESPN's
@@ -358,6 +402,23 @@ A pick-six produces one touchdown takeover, not two alerts. Scores
 continue updating underneath. Touchdowns show the current game score instead of
 “+6” (for example, `DAL 20-17 PHI`, selected team first). An active live touchdown
 takeover also updates that score on refresh without restarting its timer.
+
+### Basketball events
+
+NBA and men's college basketball use play text as well as ESPN's event type to
+recognize timeouts, turnovers (including traveling and offensive-foul turnovers),
+made dunks, made three-pointers, and free throws. Made and missed free throws have
+distinct labels, including technical and flagrant attempts. Missed or blocked
+dunks and three-point attempts do not trigger scoring celebrations; score
+corrections on non-shot plays do not create baskets. Challenge results that
+mention retaining or charging a timeout are not new timeout events.
+
+Timeouts show for up to **two minutes**, ending as soon as a later play arrives,
+even if that play is not another highlight. A timeout already followed by a play
+in the same poll is not displayed. All other basketball events, including ordinary
+made baskets, show for **five seconds**. Repeated polls do not restart timers;
+initial loads and reconnects establish a silent baseline instead of replaying
+old events. These changes arrive on the normal feed refresh, not in real time.
 
 ### Team-specific touchdown celebrations
 

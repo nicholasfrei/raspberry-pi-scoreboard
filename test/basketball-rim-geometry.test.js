@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { BASKETBALL_GOALS } from "../public/basketball-shot.js";
 
 test("both basketball rims have an 18-inch painted inside diameter", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
@@ -10,7 +11,7 @@ test("both basketball rims have an 18-inch painted inside diameter", async () =>
   const wood = court.match(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="url\(#court-wood\)"/);
   const markings = court.match(/<g fill="none" stroke="#[\da-f]+" stroke-width="([\d.]+)"[^>]*>/i);
   const leftEnd = court.match(/<g id="court-left-end">([\s\S]*?)<\/g>\s*<use href="#court-left-end"/)?.[1];
-  const rim = leftEnd?.match(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"\s*\/>/);
+  const rim = leftEnd?.match(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"[^>]*\/>/);
   const reflection = court.match(/<use href="#court-left-end" transform="translate\(([\d.]+) 0\) scale\(-1 1\)"/);
   assert.ok(wood && markings && rim && reflection, "court, inherited stroke, rim and reflected end exist");
 
@@ -29,4 +30,13 @@ test("both basketball rims have an 18-inch painted inside diameter", async () =>
     assert.ok(Math.abs(insideDiameterInches - 18) < 0.0001,
       `${side} rim opening is 18 inches, got ${insideDiameterInches}`);
   }
+  const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
+  assert.match(rim[0], /class="court-flat-rim"/);
+  assert.match(css, /\.court-flat-rim\s*\{\s*display: none;/, "flat rims never overlap permanent goals");
+  for (const goal of Object.values(BASKETBALL_GOALS)) {
+    assert.equal(goal.rimWidth / scale * 12, 18, "permanent rim has an 18-inch opening");
+    assert.equal(goal.rim.y, cy);
+  }
+  assert.equal(BASKETBALL_GOALS.away.rim.x, cx);
+  assert.equal(BASKETBALL_GOALS.home.rim.x, mirrorX - cx);
 });

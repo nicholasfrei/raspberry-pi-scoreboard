@@ -1,4 +1,15 @@
 import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "./favorite-scheduler.js";
+import { favoriteTeam, belongsTo } from "./favorite-status.js";
+
+function matchupFavoriteKey(game) {
+  try {
+    const remembered = localStorage.getItem("scoreboard-favorite");
+    const saved = JSON.parse(localStorage.getItem("scoreboard-favorites") ?? "[]");
+    const favorites = Array.isArray(saved) ? saved : [];
+    return [remembered, ...favorites.map((team) => team.key)].find((key) =>
+      key?.split(":")[0] === game.league && belongsTo(game, favoriteTeam({ key })));
+  } catch { return null; }
+}
 
 const query = new URLSearchParams(location.search);
 const requestedLeague = query.get("league");
@@ -178,13 +189,15 @@ function render(payload) {
       fragment.append(section);
     }
     const card = element("a", `game-card is-${game.state}`);
-    card.href = `/?league=${league}&game=${encodeURIComponent(game.id)}`;
+    const favoriteKey = matchupFavoriteKey(game);
+    const href = `/?league=${league}&game=${encodeURIComponent(game.id)}${favoriteKey ? `&team=${encodeURIComponent(favoriteKey)}` : ""}`;
+    card.href = href;
     const selectGame = () => {
       // Selecting a game again starts a new hold, rather than restoring an old one.
       try { sessionStorage.removeItem(WATCHED_GAME_HOLD_KEY); } catch { /* Storage may be unavailable. */ }
       // Carry the click-time deadline through navigation, even without storage
       // or a working game feed on the destination page.
-      if (game.state === "scheduled") card.href = `/?league=${league}&game=${encodeURIComponent(game.id)}&previewUntil=${Date.now() + WATCHED_GAME_PREVIEW_MS}`;
+      if (game.state === "scheduled") card.href = `${href}&previewUntil=${Date.now() + WATCHED_GAME_PREVIEW_MS}`;
     };
     card.addEventListener("click", selectGame);
     card.addEventListener("auxclick", (event) => { if (event.button === 1) selectGame(); });

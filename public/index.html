@@ -282,13 +282,18 @@
                 <path d="M266.3467 170.7733 A49.2267 49.2267 0 0 1 266.3467 269.2267" />
                 <path d="M142.24 186.0267H152.64 A33.9733 33.9733 0 0 1 152.64 253.9733H142.24" />
                 <path d="M142.24 195.04v49.92" />
-                <circle cx="152.64" cy="220" r="6.93335" />
+                <circle cx="152.64" cy="220" r="6.93335" class="court-flat-rim" />
               </g>
               <use href="#court-left-end" transform="translate(1000 0) scale(-1 1)" />
             </g>
             <circle id="court-play-marker" cx="500" cy="220" r="9" fill="#fff" stroke="#16212a" stroke-width="3" visibility="hidden" />
+            <g id="court-shot-chart" aria-label="Reported shot locations"></g>
           </svg>
           </div>
+          <button id="court-shot-toggle" class="scores-link court-shot-toggle" type="button" aria-controls="court-shot-chart" aria-pressed="false" hidden>All shots</button>
+          <div id="court-shot-legend" class="court-shot-legend" hidden></div>
+          <p id="court-shot-note" class="court-shot-note" role="status" hidden></p>
+          <p id="court-shot-detail" class="court-shot-detail" role="status" hidden></p>
         </section>
 
         <section class="play-panel" aria-label="Drive history and play-by-play">
@@ -300,7 +305,7 @@
           <strong id="drive-title" class="drive-title" hidden></strong>
           <p id="drive-summary" class="drive-summary"></p>
           <div id="favorite-upcoming" class="drive-content" hidden>
-            <ol id="favorite-upcoming-list" aria-label="Favorites sorted by next game"></ol>
+            <ol id="favorite-upcoming-list" aria-label="Favorites live games first, then upcoming games"></ol>
           </div>
           <div id="drive-content" class="drive-content">
             <ol id="recent-plays"><li>Waiting for game details…</li></ol>

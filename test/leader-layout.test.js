@@ -122,6 +122,6 @@ test("live win probability is shown in the matchup row, not repeated in the lead
   render(game, false, true);
   assert.equal(querySelector("#leader-predictor").hidden, true);
   render({ ...game, state: "final" }, false, true);
-  assert.equal(querySelector("#leader-predictor").hidden, false,
-    "retain the pregame predictor in the leaders heading when the game is no longer live");
+  assert.equal(querySelector("#leader-predictor").hidden, true,
+    "never repeat a completed game's obsolete predictor next to the next matchup");
 });

@@ -58,6 +58,28 @@ test("NBA pregame predictions stay unavailable without complete valid ESPN perce
   } }).matchupPredictor, { selectedTeam: 0, opponent: 100, source: "ESPN Analytics" });
 });
 
+test("NBA live probability uses ESPN's latest valid point, flips for away favorites, and never uses pregame odds", () => {
+  const header = event();
+  header.competitions[0].status.type.state = "in";
+  for (const teamId of ["1", "27"]) {
+    const game = normalizeGame(header, { teamId, league: "nba" });
+    const summary = { header, predictor, winprobability: [
+      { homeWinPercentage: 0.54 }, { homeWinPercentage: 0.045 },
+      { homeWinPercentage: null }, { homeWinPercentage: "" }, { homeWinPercentage: false },
+      { homeWinPercentage: 1.5 },
+    ] };
+    const result = enrichGame(game, summary);
+    assert.equal(result.liveWinProbability.selectedTeam.toFixed(1), teamId === "1" ? "4.5" : "95.5");
+    assert.equal(result.liveWinProbability.opponent.toFixed(1), teamId === "1" ? "95.5" : "4.5");
+    assert.equal(enrichGame(game, { header, predictor }).liveWinProbability, null);
+    assert.equal(enrichGame(game, { ...summary, winprobability: [{ homeWinPercentage: 0 }] })
+      .liveWinProbability.selectedTeam, teamId === "1" ? 0 : 100);
+    header.competitions[0].status.type.state = "post";
+    assert.equal(enrichGame(game, summary).liveWinProbability, null);
+    header.competitions[0].status.type.state = "in";
+  }
+});
+
 test("NBA scheduled/countdown scoreboard and next matchup receive their own ESPN predictor", async () => {
   const first = event();
   const next = event("401909300", "2026-11-09T00:00Z");

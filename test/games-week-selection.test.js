@@ -3,10 +3,29 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "../public/favorite-scheduler.js";
+import { favoriteTeam, belongsTo } from "../public/favorite-status.js";
 
 const source = (await readFile(new URL("../public/games.js", import.meta.url), "utf8")
-).replace('import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "./favorite-scheduler.js";', "");
+).replace(/^import .*;\n/gm, "");
 const styles = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
+
+test("Scores retains the matching favorite for home and away teams without borrowing another league's identity", () => {
+  let remembered = "nba:sa", saved = [{ key: "nba:sa" }, { key: "college-football:251" }];
+  const favoriteKey = runInNewContext(`${source.slice(0, source.indexOf("const query ="))}; matchupFavoriteKey`, {
+    favoriteTeam, belongsTo, localStorage: { getItem: (key) => key === "scoreboard-favorite" ? remembered : JSON.stringify(saved) },
+  });
+  const matchup = { league: "college-football", selectedTeam: { id: "142" }, opponent: { id: "251" } };
+  assert.equal(favoriteKey(matchup), "college-football:251", "find an away favorite even when another league is selected");
+  assert.equal(favoriteKey({ league: "nba", selectedTeam: { id: "23", abbreviation: "SAC" },
+    opponent: { id: "24", abbreviation: "SA" } }), "nba:sa", "NBA aliases retain the away Spurs");
+  saved.push({ key: "college-football:142" });
+  remembered = "college-football:142";
+  assert.equal(favoriteKey(matchup), remembered, "the active favorite breaks ties when both teams are favorites");
+  assert.equal(favoriteKey({ ...matchup, league: "mens-college-basketball" }), undefined,
+    "matching numeric team IDs in another sport must not select a football favorite");
+  saved = null;
+  assert.equal(favoriteKey(matchup), remembered, "a remembered favorite still works without a saved roster");
+});
 
 function node() {
   return {
@@ -47,7 +66,7 @@ function setup(search = "?league=nfl") {
   const history = { replaceState(_state, _title, url) { location.search = new URL(url, "http://localhost").search; } };
   const fetch = (url, options) => new Promise((resolve, reject) => requests.push({ url, options, resolve, reject }));
   runInNewContext(source, { URL, URLSearchParams, Intl, Date, Number, Boolean, AbortController, AbortSignal,
-    WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS, sessionStorage, document, location, history, fetch, window: { setInterval() {} } });
+    WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS, favoriteTeam, belongsTo, sessionStorage, document, location, history, fetch, window: { setInterval() {} } });
   return { nodes, location, requests, document, removedStorageKeys };
 }
 
