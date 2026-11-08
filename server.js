@@ -9,6 +9,7 @@ import { createReplayFrames, REPLAY_GAMES } from "./src/replay.js";
 import { createGameBrowser, isFootballLeague, isSupportedLeague, isValidGameWeek, isValidGameDate } from "./src/game-browser.js";
 import { getFieldConference } from "./src/espn.js";
 import { createFavoriteSchedules } from "./src/favorite-schedules.js";
+import { closeScoreboardKiosk, isLocalKioskRequest } from "./src/kiosk.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PUBLIC_DIR = join(ROOT, "public");
@@ -54,7 +55,7 @@ function sendJson(response, statusCode, value) {
 
 async function serveStatic(pathname, response) {
   const asset = pathname === "/" ? "index.html" : pathname === "/games" ? "games.html" : pathname.slice(1);
-  if (!new Set(["games.html", "games.js", "index.html", "app.js", "team-picker.js", "favorite-scheduler.js", "favorite-status.js", "favorite-upcoming.js", "display-size.js", "game-timing.js", "ball-position.js", "field-animation.js", "highlights.js", "basketball-shot.js", "basketball-shot-chart.js", "touchdown-celebrations.js", "touchdown-celebrations.css", "field-branding.js", "logo-contrast.js", "win-chance.js", "possession-branding.js", "scoring-style.js", "leader-layout.js", "team-record.js", "play-trajectory.js", "fbs-yardline-aliases.js", "drive-illustration.js", "drive-summary.js", "styles.css", "assets/arkansas.png", "assets/vanderbilt.png", "assets/cowboys.png", "assets/eagles.png", "assets/fonts/Graduate-Regular.ttf"]).has(asset)) {
+  if (!new Set(["theme.js", "themes.css", "settings.js", "games.html", "games.js", "index.html", "app.js", "team-picker.js", "favorite-scheduler.js", "favorite-status.js", "favorite-upcoming.js", "display-size.js", "game-timing.js", "ball-position.js", "field-animation.js", "highlights.js", "basketball-shot.js", "basketball-shot-chart.js", "touchdown-celebrations.js", "touchdown-celebrations.css", "field-branding.js", "logo-contrast.js", "win-chance.js", "possession-branding.js", "scoring-style.js", "leader-layout.js", "team-record.js", "play-trajectory.js", "fbs-yardline-aliases.js", "drive-illustration.js", "drive-summary.js", "styles.css", "assets/arkansas.png", "assets/vanderbilt.png", "assets/cowboys.png", "assets/eagles.png", "assets/fonts/Graduate-Regular.ttf"]).has(asset)) {
     response.writeHead(404);
     response.end("Not found");
     return;
@@ -77,6 +78,23 @@ async function serveStatic(pathname, response) {
 const server = createServer(async (request, response) => {
   const url = new URL(request.url, "http://localhost");
   const pathname = url.pathname;
+
+  if (pathname === "/api/kiosk/exit") {
+    if (request.method !== "POST") {
+      response.writeHead(405, { allow: "POST" });
+      response.end("Method not allowed");
+    } else if (!isLocalKioskRequest(request)) {
+      sendJson(response, 403, { error: "Exit app from the Raspberry Pi's local screen." });
+    } else {
+      try {
+        await closeScoreboardKiosk();
+        sendJson(response, 200, { status: "closed" });
+      } catch (error) {
+        sendJson(response, 409, { error: error.message });
+      }
+    }
+    return;
+  }
 
   if (request.method !== "GET") {
     response.writeHead(405, { allow: "GET" });

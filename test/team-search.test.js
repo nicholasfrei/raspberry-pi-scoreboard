@@ -4,11 +4,45 @@ import { readFile } from "node:fs/promises";
 import { createTeamDirectory } from "../src/team-directory.js";
 import { createTeamSelection } from "../src/team-selection.js";
 import { parseConfig } from "../src/config.js";
-import { bindFavoriteHold, filterTeams, restoreFavorites, hydrateFavoriteColors, renderTeamPicker, renderFavoriteToggle, teamSearchTabs } from "../public/team-picker.js";
+import { bindFavoriteHold, filterTeams, restoreFavorites, hydrateFavoriteColors, renderTeamPicker, renderFavoriteToggle, teamSearchTabs, startTeamPicker } from "../public/team-picker.js";
 
 const payload = (teams) => ({ sports: [{ leagues: [{ season: { year: 2026 }, teams: teams.map((team) => ({ team })) }] }] });
 const nfl = { id: "6", abbreviation: "DAL", displayName: "Dallas Cowboys", name: "Cowboys", color: "002244", logos: [{ href: "https://example.com/dal.png" }] };
 const college = { id: "251", abbreviation: "TEX", displayName: "Texas Longhorns", name: "Longhorns" };
+
+test("search keeps device controls reachable while the catalog is loading or offline", async (t) => {
+  const originals = new Map(["document", "location", "fetch"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  t.after(() => {
+    for (const [key, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
+  const nodes = new Map();
+  const node = (selector) => {
+    if (!nodes.has(selector)) nodes.set(selector, {
+      addEventListener(event, callback) { this[event] = callback; },
+      showModal() { this.open = true; }, close() { this.open = false; },
+    });
+    return nodes.get(selector);
+  };
+  let fail;
+  Object.assign(globalThis, {
+    document: { querySelector: node }, location: { search: "" },
+    fetch: () => new Promise((resolve, reject) => { fail = reject; }),
+  });
+  const loading = startTeamPicker();
+  node("#team-search-open").click();
+  assert.equal(node("#team-search").open, true);
+  assert.equal(node("#favorites-edit").disabled, true);
+  node("#team-search-close").click();
+  assert.equal(node("#team-search").open, false);
+  fail(new Error("Offline"));
+  await loading;
+  node("#team-search-open").click();
+  assert.equal(node("#team-search").open, true);
+  assert.match(node("#team-search-status").textContent, /Settings and Shutdown are available/);
+});
 
 test("team picker exposes football and basketball search tabs and hides the search field", async () => {
   const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");

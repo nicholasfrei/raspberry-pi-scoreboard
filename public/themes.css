@@ -1,0 +1,117 @@
+/* Interface colors are independent of team branding and the field artwork. */
+:root {
+  --text-strong: #cdd9e5;
+  --text-score: #f5f4eb;
+  --control: #373e47;
+  --control-hover: #454e59;
+  --focus: #70c9ff;
+  --accent: #539bf5;
+  --warning-text: #f6d792;
+  --success-text: #b4e2bb;
+  --danger-text: #f56367;
+  --scrollbar: #545d68;
+}
+:root[data-theme="github-dark"] {
+  --display-background: #0d1117; --ink: #010409; --panel: #161b22;
+  --panel-border: #3d444d; --paper: #d1d9e0; --muted: #9198a1;
+  --text-strong: #e6edf3; --text-score: #f0f6fc; --gold: #d1d9e0;
+  --control: #212830; --control-hover: #2a313c; --accent: #4493f8; --focus: #79c0ff;
+}
+:root[data-theme="espn-white"] {
+  color-scheme: light;
+  --display-background: #edeef0; --ink: #ffffff; --panel: #f6f7f8;
+  --panel-border: #c8ccd1; --paper: #30343b; --muted: #5e636c;
+  --text-strong: #202124; --text-score: #161719; --gold: #545962;
+  --control: #e7e9ed; --control-hover: #d9dde3; --accent: #c60000; --focus: #b00000;
+  --warning-text: #805000; --success-text: #236435; --danger-text: #b4232e; --scrollbar: #858b94;
+}
+:root[data-theme="catppuccin-frappe"] {
+  --display-background: #303446; --ink: #292c3c; --panel: #414559;
+  --panel-border: #626880; --paper: #c6d0f5; --muted: #b5bfe2;
+  --text-strong: #c6d0f5; --text-score: #c6d0f5; --gold: #babbf1;
+  --control: #51576d; --control-hover: #626880; --accent: #ca9ee6; --focus: #8caaee;
+  --warning-text: #e5c890; --success-text: #a6d189; --danger-text: #e78284; --scrollbar: #737994;
+}
+:root[data-theme="catppuccin-macchiato"] {
+  --display-background: #24273a; --ink: #1e2030; --panel: #363a4f;
+  --panel-border: #5b6078; --paper: #cad3f5; --muted: #b8c0e0;
+  --text-strong: #cad3f5; --text-score: #cad3f5; --gold: #b7bdf8;
+  --control: #494d64; --control-hover: #5b6078; --accent: #c6a0f6; --focus: #8aadf4;
+  --warning-text: #eed49f; --success-text: #a6da95; --danger-text: #ed8796; --scrollbar: #6e738d;
+}
+:root[data-theme="catppuccin-mocha"] {
+  --display-background: #1e1e2e; --ink: #181825; --panel: #313244;
+  --panel-border: #585b70; --paper: #cdd6f4; --muted: #bac2de;
+  --text-strong: #cdd6f4; --text-score: #cdd6f4; --gold: #b4befe;
+  --control: #45475a; --control-hover: #585b70; --accent: #cba6f7; --focus: #89b4fa;
+  --warning-text: #f9e2af; --success-text: #a6e3a1; --danger-text: #f38ba8; --scrollbar: #6c7086;
+}
+
+/* Replace legacy fixed dark-interface colors with semantic theme colors. */
+html[data-theme] :is(.team-side, .team-record, .game-clock, .game-meta, .games-week-control,
+  .favorite-team, .leader-matchup, .leader-position, .leader-metric, #next-detail,
+  #next-predictor, #leader-predictor, #refresh-button, .drive-summary, .drive-item,
+  #recent-plays li > span:first-child) { color: var(--paper); }
+html[data-theme] :is(.games-intro h1, .games-leagues a[aria-current="page"],
+  .game-card, .status-pill, .team-search-leagues button[aria-pressed="true"],
+  .favorite-team[aria-current="page"], #team-picker-toggle, .broadcast-badge,
+  .leader-portrait, .ball-detail, .drive-heading button:not(.scores-link), #recent-plays li) { color: var(--text-strong); }
+html[data-theme] :is(.team-name, .team-seal, .clock-time, .score-number, #kickoff-countdown-value,
+  .court-shot-team strong, .court-shot-key, .court-shot-detail, .leader-category, .leader-name,
+  .leader-cell .leader-yards, .next-game strong, .drive-title, .favorite-upcoming-team strong,
+  .favorite-upcoming-start, #recent-plays li.scoring-play, .drive-item strong,
+  .game-card-team.is-winner) { color: var(--text-score); }
+html[data-theme] :is(.favorite-drag-handle, .team-search-open, .team-picker .favorite-league,
+  .meta-divider) { color: var(--muted); }
+html[data-theme] :is(.scores-link:hover, .games-leagues a:hover, .favorite-team:hover,
+  #team-picker-toggle:hover, #team-picker-toggle[aria-expanded="true"], #refresh-button:hover,
+  .games-week-options button:hover, .games-date-choice[aria-pressed="true"]) { color: var(--text-strong); }
+html[data-theme] :is(.team-search button, .favorite-drag-handle:hover, .team-search-open:hover,
+  .favorite-team:hover, .favorite-team[aria-current="page"],
+  .games-week-options button[aria-pressed="true"], .drive-heading button:not(.scores-link),
+  #recent-plays li:first-child, .drive-item[aria-pressed="true"]) { background: var(--control); }
+html[data-theme] .team-search button:disabled { background: transparent; }
+html[data-theme] .team-search-leagues button[aria-pressed="true"] { background: var(--ink); }
+html[data-theme] :is(a.favorite-upcoming-content:hover, a.favorite-upcoming-content:focus-visible) { background: var(--control-hover); }
+html[data-theme] :is(.games-week-options button[aria-pressed="true"],
+  .games-date-choice[aria-pressed="true"], .games-leagues a[aria-current="page"]) { border-color: var(--accent); }
+html[data-theme] .games-week-options button[aria-pressed="true"] { color: var(--text-strong); }
+html[data-theme] :is(.demo-controls strong, .countdown-demo strong, #recent-plays .penalty-play,
+  .games-footer:has(.feed-dot.is-stale, .feed-dot.is-error) .feed-status) { color: var(--warning-text); }
+html[data-theme] .countdown-demo a { color: var(--text-strong); }
+html[data-theme] .is-live .game-card-meta { color: var(--success-text); }
+html[data-theme] :is(.clock-time.is-two-minute-warning, .down-distance.is-fourth-down) { color: var(--danger-text); }
+html[data-theme] #recent-plays li.scoring-play > span:first-child { color: var(--paper); }
+html[data-theme] #recent-plays li.scoring-play { background: color-mix(in srgb, var(--paper) 8%, var(--ink)); }
+html[data-theme] :focus-visible { outline-color: var(--focus); }
+html[data-theme] :is(.team-picker, .drive-content, .drive-list, .games-list, .games-week-menu) { scrollbar-color: var(--scrollbar) transparent; }
+:root[data-theme="espn-white"] .status-pill.is-live { color: #a31620; background: #ffe5e5; }
+:root[data-theme="espn-white"] .status-pill.is-upcoming { color: #174e7a; background: #e0edf9; }
+
+.app-tools { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-start; margin-right: auto; }
+.app-dialog { width: min(880px, calc(100% - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; padding: clamp(20px, 2dvw, 32px); border: 1px solid var(--panel-border); border-radius: 12px; background: var(--panel); color: var(--paper); box-shadow: 0 20px 80px #0009; font-size: clamp(18px, 1.35dvw, 26px); }
+.app-dialog::backdrop { background: #1c2128cc; }
+.app-dialog[open] { display: flex; flex-direction: column; gap: 20px; }
+.app-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.app-dialog h2 { margin: 0; color: var(--text-strong); font-size: 1.4em; }
+.app-dialog p { margin: 0; line-height: 1.5; }
+.app-dialog button { min-height: 56px; padding: 12px 20px; border: 1px solid var(--panel-border); border-radius: 8px; background: var(--control); color: var(--paper); font: inherit; cursor: pointer; }
+.app-dialog button:hover:not(:disabled) { border-color: var(--accent); }
+.app-dialog button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.app-dialog button:disabled { opacity: .6; cursor: wait; }
+.app-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.theme-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.app-dialog .theme-option { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px; text-align: left; font-size: .9em; }
+.theme-option[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: -2px; }
+.theme-selected { position: absolute; right: 24px; top: 24px; display: none; color: var(--swatch-fg); }
+.theme-option[aria-pressed="true"] .theme-selected { display: block; color: var(--accent); }
+.theme-swatch { display: flex; justify-content: center; align-items: center; gap: 24px; min-height: 64px; border-radius: 6px; background: var(--swatch-bg); color: var(--swatch-fg); font-size: 1.5em; }
+.theme-swatch i { width: 6px; height: 24px; border-radius: 4px; background: var(--swatch-accent); }
+.app-dialog .settings-status { color: var(--muted); font-size: .85em; }
+.settings-status:empty { display: none; }
+.exit-dialog { width: min(720px, calc(100% - 32px)); }
+.app-dialog .restart-note { color: var(--muted); font-size: .85em; }
+.app-dialog .shutdown-app { background: #a32430; border-color: #a32430; color: white; font-weight: 700; }
+@media (max-width: 520px) {
+  .theme-options { grid-template-columns: 1fr; }
+}

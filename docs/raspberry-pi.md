@@ -135,14 +135,43 @@ Reboot and verify that the desktop automatically logs in, Chromium opens,
 and the display stays awake without a keyboard attached. Other desktop
 sessions have different autostart mechanisms. See Raspberry Pi's
 [official kiosk tutorial](https://www.raspberrypi.com/tutorials/how-to-use-a-raspberry-pi-in-kiosk-mode/)
-for OS-specific guidance. Exit kiosk mode with **Alt+F4** when a keyboard is attached.
+for OS-specific guidance.
 
-### On-screen keyboard setup (for future text entry)
+### Exit to the desktop and change Wi-Fi
+
+Open **Find your teams** using the search icon, tap **Shutdown** in its footer,
+then confirm **Shutdown app**. Chromium closes and the
+Pi desktop remains running. Use the desktop network menu to select the new
+Wi-Fi network; enable the on-screen keyboard below to enter its password.
+To restart the app, turn the Pi off and on again: use the desktop's **Shutdown**
+option before switching off power. A desktop **Reboot** also relaunches it.
+
+This works with the dedicated `chromium-scoreboard` profile in the launcher above.
+The server must run as the same non-root user as the desktop, and the
+kiosk must open `http://localhost:4173/` (or the loopback IP). No additional sudo
+permissions are needed. The app sends SIGTERM only to that user's dedicated
+Chromium kiosk process; the Node server continues running. The autostart command
+above runs once per desktop login, so it does not reopen the window immediately.
+If you use a different launcher, use the same profile path and avoid a browser
+restart loop. Exit is unavailable from a remote browser or ordinary desktop tab;
+the confirmation explains this if it cannot find the kiosk. **Alt+F4** remains
+available when a keyboard is attached.
+
+### App themes
+
+Tap **Settings** in the footer of **Find your teams**. Choose
+GitHub Dark Dimmed (the default), ESPN White, GitHub Dark Default, or Catppuccin
+Frappé, Macchiato, or Mocha. Themes apply immediately throughout the interface
+and are saved in the browser profile across navigation, reloads, and Pi restarts.
+Team colors and field/court artwork keep their original branding.
+
+### On-screen keyboard setup (Wi-Fi passwords and text entry)
 
 The team search field is currently hidden; choose a league or division and
 scroll to add a team instead. No keyboard is needed for the team picker.
-If text entry is restored in a future version, Chromium on a touchscreen-only
-Pi needs the desktop's on-screen keyboard. For the **labwc / Wayland** setup above:
+The desktop Wi-Fi dialog needs the on-screen keyboard to enter a password
+without a physical keyboard. Chromium text fields also need the desktop's
+on-screen keyboard. For the **labwc / Wayland** setup above:
 
 1. Check whether Squeekboard is installed and running:
 

@@ -5,8 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#101611" />
     <title>Football Scoreboard</title>
+    <script src="/theme.js"></script>
     <link rel="preload" href="/assets/fonts/Graduate-Regular.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/themes.css" />
+    <script src="/settings.js" type="module"></script>
     <link rel="stylesheet" href="/touchdown-celebrations.css" />
     <script src="/app.js" type="module"></script>
   </head>
@@ -356,7 +359,10 @@
       </div>
       <p id="team-search-status" role="status"></p>
       <div id="team-search-results" class="team-search-results"></div>
-      <div class="team-search-footer"><span>Hold a favorite for 1.5s to remove it.</span><button id="favorites-edit" type="button">Edit favorites</button></div>
+      <div class="team-search-footer">
+        <div class="app-tools" aria-label="App controls"><button type="button" data-open-settings aria-haspopup="dialog">Settings</button><button type="button" data-exit-app aria-haspopup="dialog">Shutdown</button></div>
+        <button id="favorites-edit" type="button">Edit favorites</button>
+      </div>
     </dialog>
   </body>
 </html>

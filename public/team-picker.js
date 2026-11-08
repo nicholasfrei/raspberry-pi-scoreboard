@@ -249,6 +249,15 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
   const container = document.querySelector("#team-picker");
   const toggle = document.querySelector("#team-picker-toggle");
   const menu = document.querySelector("#team-menu");
+  const dialog = document.querySelector("#team-search");
+  const status = document.querySelector("#team-search-status");
+  const edit = document.querySelector("#favorites-edit");
+  edit.disabled = true;
+  status.textContent = "Loading teams… Settings and Shutdown are available below.";
+  // Device controls must remain reachable before the catalog loads or while offline.
+  let openSearch = () => dialog.showModal();
+  document.querySelector("#team-search-open").addEventListener("click", () => openSearch());
+  document.querySelector("#team-search-close").addEventListener("click", () => dialog.close());
   try {
     const response = await fetch("/api/teams", { cache: "no-store", signal: AbortSignal.timeout(5_000) });
     if (!response.ok) throw new Error("Favorites unavailable");
@@ -263,11 +272,9 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
     const activeKey = selectedFavorite({ teams, defaultKey: teams[0]?.key ?? catalog.defaultKey }, requested, remembered);
     const remember = (key) => { try { localStorage.setItem("scoreboard-favorite", key); } catch { /* Still allow navigation. */ } };
     if (!temporary) remember(activeKey);
-    const dialog = document.querySelector("#team-search");
     const input = document.querySelector("#team-search-input");
     const leagueButtons = dialog.querySelectorAll("[data-league]");
     const results = document.querySelector("#team-search-results");
-    const status = document.querySelector("#team-search-status");
     const done = document.querySelector("#favorites-done");
     let editing = false;
     const setOpen = (value) => {
@@ -380,11 +387,10 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
       setOpen(menu.hidden);
       if (!menu.hidden) container.querySelector(".favorite-team")?.focus();
     });
-    document.querySelector("#team-search-open").addEventListener("click", () => {
+    openSearch = () => {
       setOpen(false);
       dialog.showModal(); dialog.querySelector(`[data-league="${activeLeague}"]`).focus(); loadLeague();
-    });
-    document.querySelector("#team-search-close").addEventListener("click", () => dialog.close());
+    };
     document.querySelector("#favorites-edit").addEventListener("click", () => {
       if (!teams.length) { status.textContent = "Add a favorite first."; return; }
       dialog.close(); setEditing(true); setOpen(true);
@@ -404,7 +410,9 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
       }
     });
     input.addEventListener("input", showResults);
+    edit.disabled = false;
     render();
+    if (dialog.open) loadLeague();
     // Do not delay the scoreboard or replace menu links during a touch gesture.
     void hydrateFavoriteColors(teams).then((changed) => {
       if (!changed) return;
@@ -416,6 +424,7 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
     // A catalog failure must not prevent the original single-team display loading.
     container.hidden = true;
     toggle.hidden = true;
+    status.textContent = "Teams are unavailable. Settings and Shutdown are available below.";
     return requested;
   }
 }

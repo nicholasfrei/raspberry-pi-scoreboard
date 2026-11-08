@@ -609,7 +609,8 @@ function renderDrives(game) {
   if (selectedDriveId && !drives.some((drive) => drive.id === selectedDriveId)) selectedDriveId = null;
   const selected = drives.find((drive) => drive.id === selectedDriveId) ?? drives.at(-1);
   if (selected && selected.id !== drives.at(-1)?.id) {
-    for (const selector of ["#ball-marker", "#first-down-marker", "#redzone-tint"]) {
+    // The pin's explicit SVG visibility overrides its hidden parent marker.
+    for (const selector of ["#ball-marker", "#possession-pin", "#first-down-marker", "#redzone-tint"]) {
       document.querySelector(selector).setAttribute("visibility", "hidden");
     }
   }

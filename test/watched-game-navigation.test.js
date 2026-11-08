@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 import { createFavoriteHold, createWatchedGameHold, FAVORITE_HOLD_KEY, selectFavoriteKey,
   watchedGameReturnUrl, WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS,
   WATCHED_GAME_FINAL_HOLD_MS } from "../public/favorite-scheduler.js";
-import { favoriteGameStatuses, statusFromFavoriteSchedule, favoriteTeam, belongsTo } from "../public/favorite-status.js";
+import { favoriteGameStatuses, statusFromFavoriteSchedule, favoriteTeam, belongsTo, isInterruptedGame } from "../public/favorite-status.js";
 import { selectedFavorite } from "../public/team-picker.js";
 
 const gamesSource = (await readFile(new URL("../public/games.js", import.meta.url), "utf8"))
@@ -172,7 +172,7 @@ for (const league of ["nfl", "college-football", "nba", "mens-college-basketball
       const env = environment();
       const list = node();
       const render = runInNewContext(`${upcomingSource}\n({ favoriteUpcomingGames, renderFavoriteUpcoming })`, {
-        ...env, Date: clock.Date, sessionStorage: clock.storage, favoriteTeam, belongsTo,
+        ...env, Date: clock.Date, sessionStorage: clock.storage, favoriteTeam, belongsTo, isInterruptedGame,
         WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS,
       });
       const team = { key: `${league}:1`, name: "Home" };
