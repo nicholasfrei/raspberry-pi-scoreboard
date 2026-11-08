@@ -26,8 +26,8 @@ export async function getTeamChoice(config, { fetchImpl = fetch } = {}) {
   if (!response.ok) throw new Error(`Team metadata HTTP ${response.status}`);
   const { team } = await response.json();
   if (!team?.displayName || !team.name) throw new Error("Incomplete team metadata");
-  return { name: team.displayName, mascot: team.name, logo: team.logos?.[0]?.href ?? null,
-    color: teamBrand(team, config.league).color };
+  const { logo, logos, defaultLogo, darkLogo, color } = teamBrand(team, config.league);
+  return { name: team.displayName, mascot: team.name, logo, logos, defaultLogo, darkLogo, color };
 }
 
 async function getConference(id, league, fetchImpl) {

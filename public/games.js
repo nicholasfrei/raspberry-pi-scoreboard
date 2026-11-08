@@ -1,5 +1,6 @@
 import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "./favorite-scheduler.js";
 import { favoriteTeam, belongsTo } from "./favorite-status.js";
+import { bindThemeLogo, uiLogoCandidates } from "./team-logos.js";
 
 function matchupFavoriteKey(game) {
   try {
@@ -210,10 +211,10 @@ function render(payload) {
     const away = game.homeAway === "away" ? game.selectedTeam : game.opponent;
     for (const team of [away, home]) {
       const row = element("div", `game-card-team${team.winner ? " is-winner" : ""}`);
-      if (team.logo) {
+      if (uiLogoCandidates(team).length) {
         const image = document.createElement("img");
-        image.src = team.logo; image.alt = ""; image.loading = "lazy";
-        image.addEventListener("error", () => { image.hidden = true; });
+        image.alt = ""; image.loading = "lazy";
+        bindThemeLogo(image, team, { document });
         row.append(image);
       }
       row.append(element("span", "game-card-name", `${team.rank ? `#${team.rank} ` : ""}${team.shortName}`));

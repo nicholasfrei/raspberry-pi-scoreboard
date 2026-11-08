@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import { teamBrand } from "../src/branding.js";
 import { enrichGame } from "../src/gamecast.js";
 import { createBallPlacement } from "../public/field-animation.js";
+import { bindThemeLogo, uiLogoCandidates } from "../public/team-logos.js";
 
 const html = await readFile(new URL("../public/index.html", import.meta.url), "utf8");
 const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
@@ -148,11 +149,12 @@ test("midfield uses the color logo first and falls back without changing its siz
 test("scoreboard and leader logos prefer ESPN dark artwork and fall back to color art", () => {
   const start = source.indexOf("function setTeamLogo(container, team) {");
   const end = source.indexOf("\nfunction updateBrand(", start);
-  const image = { addEventListener(event, handler) { this[event] = handler; } };
+  const image = { setAttribute() {}, addEventListener(event, handler) { this[event] = handler; } };
+  const fallback = {};
   const setTeamLogo = runInNewContext(`${logoCandidatesSource}\n${source.slice(start, end)}; setTeamLogo`, {
-    document: { createElement: () => image },
+    document: { createElement: (tag) => tag === "img" ? image : fallback }, bindThemeLogo, uiLogoCandidates,
   });
-  const container = { replaceChildren() { this.children = []; }, append(child) { this.children.push(child); } };
+  const container = { replaceChildren() { this.children = []; }, append(...children) { this.children.push(...children); } };
   const color = "https://example.test/tamu.png";
   const dark = "https://example.test/tamu-dark.png";
   const team = { ...teamBrand({ id: "245", logos: [
@@ -167,11 +169,14 @@ test("scoreboard and leader logos prefer ESPN dark artwork and fall back to colo
     "game-leader team marks use the shared logo renderer");
   setTeamLogo(container, team);
   assert.equal(image.src, dark);
-  assert.deepEqual(container.children, [image]);
+  assert.deepEqual(container.children, [image, fallback]);
+  assert.equal(fallback.hidden, true);
   image.error();
   assert.equal(image.src, color, "unavailable dark art falls back to the default logo");
   image.error();
-  assert.equal(container.textContent, "TAMU");
+  assert.equal(image.hidden, true);
+  assert.equal(fallback.hidden, false);
+  assert.equal(fallback.textContent, "TAMU");
   setTeamLogo(container, { name: team.name, abbreviation: "TAMU", logo: null });
   assert.equal(container.textContent, "TAMU", "teams without usable art fall back to their abbreviation");
 });

@@ -1,5 +1,6 @@
 import { favoriteTeam, belongsTo, isInterruptedGame } from "./favorite-status.js";
 import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "./favorite-scheduler.js";
+import { bindThemeLogo, uiLogoCandidates } from "./team-logos.js";
 
 const LEAGUES = { nfl: "NFL", "college-football": "NCAAF", nba: "NBA", "mens-college-basketball": "NCAAM" };
 
@@ -75,11 +76,20 @@ export function renderFavoriteUpcoming(container, rows, { document, kickoffText,
     }
     const identity = document.createElement("div");
     identity.className = "favorite-upcoming-team";
-    if (team.logo) {
+    // Saved favorites may predate logo variants. Use this favorite's own
+    // schedule metadata, even when it is the opponent in the schedule payload.
+    const scheduledTeam = game && [game.selectedTeam, game.opponent].find((candidate) =>
+      belongsTo({ selectedTeam: candidate }, favoriteTeam(team)));
+    const artwork = scheduledTeam ? { ...team,
+      logo: scheduledTeam.logo ?? team.logo,
+      defaultLogo: scheduledTeam.defaultLogo ?? team.defaultLogo,
+      darkLogo: scheduledTeam.darkLogo ?? team.darkLogo,
+      logos: scheduledTeam.logos?.length ? scheduledTeam.logos : team.logos,
+    } : team;
+    if (uiLogoCandidates(artwork).length) {
       const logo = document.createElement("img");
-      logo.src = team.logo;
       logo.alt = "";
-      logo.addEventListener("error", () => { logo.hidden = true; });
+      bindThemeLogo(logo, artwork, { document });
       identity.append(logo);
     }
     const name = document.createElement("strong");

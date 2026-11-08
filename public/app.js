@@ -1,6 +1,7 @@
 import { createHighlightTracker, highlightDetail, highlightDuration, HIGHLIGHT_LABELS } from "./highlights.js";
 import { endzoneTextLayout, fieldBranding } from "./field-branding.js";
 import { logoNeedsOutline } from "./logo-contrast.js";
+import { bindThemeLogo, uiLogoCandidates } from "./team-logos.js";
 import { possessionBranding } from "./possession-branding.js";
 import { scoringPlayColor } from "./scoring-style.js";
 import { teamRecordLabel } from "./team-record.js";
@@ -377,26 +378,22 @@ function logoCandidates(team) {
   return [...new Set([team?.defaultLogo, team?.logo, ...(team?.logos ?? [])].filter(Boolean))];
 }
 
-function scoreboardLogoCandidates(team) {
-  return [...new Set([team?.darkLogo, ...logoCandidates(team)].filter(Boolean))];
-}
-
 function setTeamLogo(container, team) {
   container.replaceChildren();
-  const logos = scoreboardLogoCandidates(team);
-  if (!logos.length) {
+  if (!uiLogoCandidates(team).length) {
     container.textContent = team.abbreviation;
     return;
   }
   const image = document.createElement("img");
   image.alt = `${team.name} logo`;
-  let index = 0;
-  image.src = logos[index];
-  image.addEventListener("error", () => {
-    if (++index < logos.length) image.src = logos[index];
-    else container.textContent = team.abbreviation;
+  const fallback = document.createElement("span");
+  fallback.textContent = team.abbreviation;
+  bindThemeLogo(image, team, {
+    document,
+    onUnavailable: () => { fallback.hidden = false; },
+    onAvailable: () => { fallback.hidden = true; },
   });
-  container.append(image);
+  container.append(image, fallback);
 }
 
 function updateBrand(payload) {

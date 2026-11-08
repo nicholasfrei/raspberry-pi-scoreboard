@@ -60,6 +60,7 @@ test("favorite metadata comes from ESPN for both abbreviations and numeric IDs",
       } }) };
     } });
     assert.deepEqual(choice, { name: favorite.name, mascot: favorite.mascot, logo: "https://example.com/logo.png",
+      logos: ["https://example.com/logo.png"], defaultLogo: null, darkLogo: null,
       color: favorite.teamKey === "251" ? "#BF5700" : "#002244" });
   }
   await assert.rejects(getTeamChoice(config, { fetchImpl: async () => ({ ok: false, status: 503 }) }), /503/);

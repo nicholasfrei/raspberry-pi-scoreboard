@@ -77,9 +77,14 @@ NFL metadata for one minute to refresh division standings. Failures
 retain available event data or cached metadata and retry after one minute.
 
 Other opponents' logos and colors come from that metadata rather than a separate
-school-by-school verification. The scoreboard, midfield and teardrop all try ESPN's
-`default` color logo first, then the provider's `dark` logo, then local overrides and
-remaining artwork if an image is unavailable or fails to load.
+school-by-school verification. UI logos (scoreboard, game leaders, favorites,
+upcoming favorites, team search and scores) prefer ESPN's `default` color artwork
+in the White theme (`espn-white`). The other five themes prefer the provider's
+`dark` artwork, with color artwork as a fallback. Existing UI images switch
+immediately when the theme changes, including changes synced from another tab.
+Saved favorites are upgraded with the provider's logo variants when available.
+The midfield/court and teardrop keep their existing color-first order in every
+theme: `default`, other available team artwork, and existing fallbacks on failure.
 Only predominantly white teardrop artwork receives a dark silhouette; colored logos
 keep their original edges; scoreboard and midfield logos are never outlined. Missing
 colors fall back to neutral charcoal/white; if all logos fail, the abbreviation is displayed.

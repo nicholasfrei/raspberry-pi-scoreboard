@@ -42,6 +42,7 @@ export function createTeamSelection(config, { load = getScoreboard, lookup = get
         return resolved ? {
           key: choice.key, name: team.name ?? resolved.name,
           mascot: team.mascot ?? resolved.mascot, logo: team.logo ?? resolved.logo,
+          defaultLogo: resolved.defaultLogo, darkLogo: resolved.darkLogo, logos: resolved.logos,
           ...(resolved.color ? { color: resolved.color } : {}),
         } : choice;
       }));

@@ -28,10 +28,10 @@ export function createTeamDirectory({ fetchImpl = fetch } = {}) {
         if (!/^\d+$/.test(team?.id) || !team.displayName) return [];
         const teamKey = ["nfl", "nba"].includes(league) && /^[a-z]{2,4}$/i.test(team.abbreviation)
           ? team.abbreviation.toLowerCase() : team.id;
+        const { logo, logos, defaultLogo, darkLogo, color } = teamBrand(team, league);
         return [{ key: `${league}:${teamKey}`, id: String(team.id), league, teamKey,
           name: team.displayName, mascot: team.name ?? team.displayName,
-          abbreviation: team.abbreviation ?? "", logo: team.logos?.[0]?.href ?? null,
-          color: teamBrand(team, league).color }];
+          abbreviation: team.abbreviation ?? "", logo, logos, defaultLogo, darkLogo, color }];
       }).sort((a, b) => a.name.localeCompare(b.name));
       return { teams, season: sourceLeague.season?.year };
     })();

@@ -1,3 +1,5 @@
+import { bindThemeLogo, uiLogoCandidates, refreshThemeLogos } from "./team-logos.js";
+
 export function selectedFavorite({ teams, defaultKey }, requested, remembered) {
   const keys = new Set(teams.map((team) => team.key).concat(defaultKey));
   return [requested, remembered, defaultKey].find((key) => keys.has(key));
@@ -24,12 +26,11 @@ export function renderTeamPicker(container, catalog, activeKey, { document, reme
     link.title = team.name;
     link.setAttribute("aria-label", `Show ${team.name}`);
     if (team.key === activeKey) link.setAttribute("aria-current", "page");
-    if (team.logo) {
+    if (uiLogoCandidates(team).length) {
       const image = document.createElement("img");
-      image.src = team.logo;
       image.alt = "";
       image.draggable = false;
-      image.addEventListener("error", () => { image.hidden = true; });
+      bindThemeLogo(image, team, { document });
       link.append(image);
     }
     const label = document.createElement("span");
@@ -138,11 +139,10 @@ export function renderFavoriteToggle(button, teams, activeKey, { document, tempo
   // The watched game's home team may be unrelated to this favorite.
   button.style.setProperty("--favorite-color", /^#[0-9a-f]{6}$/i.test(team?.color) ? team.color : "var(--panel)");
   if (!team) return;
-  if (team.logo) {
+  if (uiLogoCandidates(team).length) {
     const image = document.createElement("img");
-    image.src = team.logo;
     image.alt = "";
-    image.addEventListener("error", () => { image.hidden = true; });
+    bindThemeLogo(image, team, { document });
     button.append(image);
   }
   const label = document.createElement("span");
@@ -204,27 +204,40 @@ export function restoreFavorites(saved, catalog) {
     if (Array.isArray(teams) && teams.every((team) => team && /^(nfl|college-football|nba|mens-college-basketball):[a-z0-9]+$/.test(team.key)
       && typeof team.name === "string" && typeof team.mascot === "string"
       && (!team.logo || /^https:\/\//.test(team.logo)))) {
-      const colors = new Map(catalog.teams.map((team) => [team.key, team.color]));
-      return [...new Map(teams.map((team) => [team.key,
-        colors.get(team.key) ? { ...team, color: colors.get(team.key) } : team])).values()];
+      const metadata = new Map(catalog.teams.map((team) => [team.key, team]));
+      return [...new Map(teams.map((team) => {
+        const current = metadata.get(team.key);
+        const updated = { ...team };
+        for (const key of ["color", "defaultLogo", "darkLogo", "logos"]) {
+          if (current?.[key] !== undefined) updated[key] = current[key];
+        }
+        return [team.key, updated];
+      })).values()];
     }
   } catch { /* Fall back to configured favorites if storage is damaged. */ }
   return catalog.teams;
 }
 
 /** Upgrade older saved favorites without loading or borrowing any game's colors. */
-export async function hydrateFavoriteColors(teams, { fetchImpl = fetch } = {}) {
+export async function hydrateFavoriteColors(teams, { fetchImpl = fetch, includeLogos = false } = {}) {
   let changed = false;
-  const missing = teams.filter((team) => !/^#[0-9a-f]{6}$/i.test(team.color));
+  const missing = teams.filter((team) => !/^#[0-9a-f]{6}$/i.test(team.color)
+    || (includeLogos && (team.defaultLogo === undefined || team.darkLogo === undefined)));
   const leagues = [...new Set(missing.map((team) => team.key.split(":")[0]))];
   await Promise.allSettled(leagues.map(async (league) => {
     const response = await fetchImpl(`/api/teams/search?league=${encodeURIComponent(league)}`, { signal: AbortSignal.timeout(10_000) });
     if (!response.ok) return;
     const { teams: directory } = await response.json();
-    const colors = new Map(directory.map((team) => [team.key, team.color]));
+    const metadata = new Map(directory.map((team) => [team.key, team]));
     for (const team of missing) {
-      const color = colors.get(team.key);
+      const current = metadata.get(team.key);
+      const color = current?.color;
       if (/^#[0-9a-f]{6}$/i.test(color)) { team.color = color; changed = true; }
+      if (includeLogos && current) {
+        for (const key of ["defaultLogo", "darkLogo", "logos"]) {
+          if (current[key] !== undefined) { team[key] = current[key]; changed = true; }
+        }
+      }
     }
   }));
   return changed;
@@ -333,10 +346,10 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
       for (const team of matches) {
         const row = document.createElement("div");
         row.className = "team-search-result";
-        if (team.logo) {
+        if (uiLogoCandidates(team).length) {
           const image = document.createElement("img");
-          image.src = team.logo; image.alt = ""; image.loading = "lazy";
-          image.addEventListener("error", () => { image.hidden = true; });
+          image.alt = ""; image.loading = "lazy";
+          bindThemeLogo(image, team, { document });
           row.append(image);
         }
         const label = document.createElement("span");
@@ -414,9 +427,10 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
     render();
     if (dialog.open) loadLeague();
     // Do not delay the scoreboard or replace menu links during a touch gesture.
-    void hydrateFavoriteColors(teams).then((changed) => {
+    void hydrateFavoriteColors(teams, { includeLogos: true }).then((changed) => {
       if (!changed) return;
       renderFavoriteToggle(toggle, teams, activeKey, { document, temporary });
+      refreshThemeLogos(document);
       if (!temporary) save();
     });
     return activeKey;

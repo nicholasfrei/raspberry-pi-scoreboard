@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "../public/favorite-scheduler.js";
 import { favoriteTeam, belongsTo } from "../public/favorite-status.js";
+import { bindThemeLogo, uiLogoCandidates } from "../public/team-logos.js";
 
 const source = (await readFile(new URL("../public/games.js", import.meta.url), "utf8")
 ).replace(/^import .*;\n/gm, "");
@@ -66,6 +67,7 @@ function setup(search = "?league=nfl") {
   const history = { replaceState(_state, _title, url) { location.search = new URL(url, "http://localhost").search; } };
   const fetch = (url, options) => new Promise((resolve, reject) => requests.push({ url, options, resolve, reject }));
   runInNewContext(source, { URL, URLSearchParams, Intl, Date, Number, Boolean, AbortController, AbortSignal,
+    bindThemeLogo, uiLogoCandidates,
     WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS, favoriteTeam, belongsTo, sessionStorage, document, location, history, fetch, window: { setInterval() {} } });
   return { nodes, location, requests, document, removedStorageKeys };
 }

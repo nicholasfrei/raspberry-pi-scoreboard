@@ -48,6 +48,7 @@
 
 * { box-sizing: border-box; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+img[data-theme-logo][hidden] { display: none; }
 
 /* Keep touchscreen swipes available for native scrolling, not text selection. */
 @media (any-pointer: coarse) {

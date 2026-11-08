@@ -7,6 +7,7 @@ import { createFavoriteHold, createWatchedGameHold, FAVORITE_HOLD_KEY, selectFav
   WATCHED_GAME_FINAL_HOLD_MS } from "../public/favorite-scheduler.js";
 import { favoriteGameStatuses, statusFromFavoriteSchedule, favoriteTeam, belongsTo, isInterruptedGame } from "../public/favorite-status.js";
 import { selectedFavorite } from "../public/team-picker.js";
+import { bindThemeLogo, uiLogoCandidates } from "../public/team-logos.js";
 
 const gamesSource = (await readFile(new URL("../public/games.js", import.meta.url), "utf8"))
   .replace(/^import .*;\n/gm, "");
@@ -82,6 +83,7 @@ async function scoresCard(league, game, clock) {
   env.document.querySelector("#games-week-menu").hidden = true;
   const location = { pathname: "/games", search: `?league=${league}` };
   runInNewContext(gamesSource, { ...env, URL, URLSearchParams, Intl, AbortController, AbortSignal,
+    bindThemeLogo, uiLogoCandidates,
     Date: clock.Date, location, sessionStorage: clock.storage, WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS, favoriteTeam, belongsTo,
     history: { replaceState(_state, _title, url) { location.search = new URL(url, origin).search; } },
     fetch: async () => ({ ok: true, json: async () => ({ games: [game], week: 10, season: 2026,
@@ -172,6 +174,7 @@ for (const league of ["nfl", "college-football", "nba", "mens-college-basketball
       const env = environment();
       const list = node();
       const render = runInNewContext(`${upcomingSource}\n({ favoriteUpcomingGames, renderFavoriteUpcoming })`, {
+        bindThemeLogo, uiLogoCandidates,
         ...env, Date: clock.Date, sessionStorage: clock.storage, favoriteTeam, belongsTo, isInterruptedGame,
         WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS,
       });
