@@ -1,7 +1,7 @@
 # Complete game fixtures
 
-**230 complete ESPN game summaries**: 62 NFL, 68 NCAAF,
-**50 NBA and 50 NCAAM**, gzip-compressed to keep the repository small. Football
+**240 complete ESPN game summaries**: 62 NFL, 68 NCAAF,
+**50 NBA, 50 NCAAM and 10 NCAAW**, gzip-compressed to keep the repository small. Football
 includes every reported drive and play; basketball retains the complete flat
 `plays` array. Team data, box scores, and all other returned fields are preserved.
 `manifest.json` records source/game URLs, capture times, SHA-256 hashes of the
@@ -11,7 +11,20 @@ The Cowboys–Eagles game (`nfl/401873009.json.gz`, 187 plays, Dallas 38–21
 Philadelphia) is a separate bundled replay source. It is intentionally not in
 the hundred-game test corpus manifest; `test/replay.test.js` validates its replay.
 
-## 100 basketball games (captured November 6, 2026)
+## 10 NCAAW games (captured November 24, 2026)
+
+`womens-college-basketball/<eventId>.json.gz` adds **10 games, 4,664 plays**
+(385–536 per game), all starting February 1, 2026 UTC. Both competitors in every
+matchup were confirmed as FBS schools using ESPN's current football group 80.
+Michigan–Michigan State (`401825313`) includes a fifth-period overtime.
+The complete raw responses and their hashes are appended to the shared manifest;
+the original 230 entries are unchanged. See the
+[validation report](../../../docs/ncaaw-validation.md) for all ten games and the
+NCAAM parity checks. `test/ncaaw.test.js` and the shared basketball fixture tests
+check these offline, including all four quarters, Q2 halftime, scoring, leaders,
+play ordering, and exact source fields from both team perspectives.
+
+## Original 100 basketball games (captured November 6, 2026)
 
 The basketball snapshots follow the existing per-league catalog structure:
 
@@ -229,8 +242,8 @@ node scripts/capture-game-fixtures.js college-football:401856726
 
 The example ID is not in this corpus; duplicate IDs are rejected. Supply
 multiple `league:ID` arguments to add several games at once.
-Basketball uses the same command with `nba:ID` or
-`mens-college-basketball:ID`. Normal append mode refuses to overwrite an
+Basketball uses the same command with `nba:ID`,
+`mens-college-basketball:ID` or `womens-college-basketball:ID`. Normal append mode refuses to overwrite an
 existing gzip file, even if that file is absent from the manifest. All requested
 summaries must validate before a batch is written. For a new basketball capture,
 use small batches and verify the target league counts afterwards.

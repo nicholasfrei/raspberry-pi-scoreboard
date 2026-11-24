@@ -1,6 +1,7 @@
 import { getScoreboard, getTeamChoice } from "./espn.js";
 import { createScoreboardCache } from "./scoreboard-cache.js";
 import { createTeamDirectory } from "./team-directory.js";
+import { normalizeCountdownDays } from "../public/countdown-settings.js";
 
 export function teamSelectionKey(config) {
   return `${config.league}:${config.teamKey}`;
@@ -26,6 +27,18 @@ export function createTeamSelection(config, { load = getScoreboard, lookup = get
   }
   const loaders = new Map([...configurations].map(([key, team]) =>
     [key, createScoreboardCache(() => load({ config: team }))]));
+  // A device's heads-up setting must not change another device's spotlight.
+  const countdownLoaders = new Map();
+  function loaderFor(key, days) {
+    const countdownDays = normalizeCountdownDays(days);
+    if (countdownDays === 1) return loaders.get(key);
+    if (!configurations.has(key)) return undefined;
+    const cacheKey = `${key}:${countdownDays}`;
+    if (!countdownLoaders.has(cacheKey)) {
+      countdownLoaders.set(cacheKey, createScoreboardCache(() => load({ config: configurations.get(key), countdownDays })));
+    }
+    return countdownLoaders.get(cacheKey);
+  }
   const metadata = new Map();
   return {
     catalog: { defaultKey, teams: [...choices.values()] },
@@ -49,16 +62,17 @@ export function createTeamSelection(config, { load = getScoreboard, lookup = get
       return { defaultKey, teams };
     },
     get(key = defaultKey) { return loaders.get(key); },
-    async resolve(key = defaultKey) {
-      if (loaders.has(key)) return loaders.get(key);
+    async resolve(key = defaultKey, { countdownDays = 1 } = {}) {
+      if (loaders.has(key)) return loaderFor(key, countdownDays);
       const choice = await directory.find(key);
       if (!choice) return undefined;
       if (!loaders.has(choice.key)) {
         const team = { ...choice, timeZone: config.timeZone,
           teamUrl: `https://www.espn.com/${choice.league}/team/_/id/${choice.id}` };
+        configurations.set(choice.key, team);
         loaders.set(choice.key, createScoreboardCache(() => load({ config: team })));
       }
-      return loaders.get(choice.key);
+      return loaderFor(choice.key, countdownDays);
     },
     searchTeams: (league, division) => directory.list(league, division),
   };

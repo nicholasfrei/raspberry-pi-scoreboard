@@ -1,4 +1,6 @@
-/** How early an upcoming favorite can be promoted into the display cycle. */
+import { normalizeCountdownDays } from "./countdown-settings.js";
+
+/** Default heads-up window for automatic favorite promotion. */
 export const FAVORITE_PROMOTION_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export const WATCHED_GAME_FINAL_HOLD_MS = 60 * 60 * 1000;
@@ -154,11 +156,11 @@ function timestamp(value) {
  * `favorites` is the ordered list of favorite keys or `{ key }` objects.
  * `gamesByFavorite` maps each key to that favorite's current/upcoming game
  * status (`{ kickoffAt, state, timeTbd }`). A scheduled game is eligible from
- * 24 hours before its known kickoff; a live game remains eligible regardless
+ * the configured countdown window before its known kickoff; a live game remains eligible regardless
  * of its kickoff metadata. Eligible games are ordered by kickoff, with the
  * configured favorite order breaking equal or unknown-time ties. After a
  * non-primary favorite's game finishes, its next scheduled favorite game is
- * shown even if it is more than 24 hours away, keeping an active rotation
+ * shown even if it is outside the countdown window, keeping an active rotation
  * moving. That upcoming selection stays selected across the gap unless another
  * game becomes eligible. When no later game remains (including when all games
  * are final), the first configured favorite is returned.
@@ -176,13 +178,14 @@ export function selectFavoriteKey({
   now,
   autoCycle = true,
   currentKey,
+  countdownDays = 1,
 } = {}) {
   const keys = orderedKeys(favorites);
   if (!keys.length) return undefined;
   if (!autoCycle) return keys.includes(currentKey) ? currentKey : keys[0];
 
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
-  const cutoff = nowMs + FAVORITE_PROMOTION_WINDOW_MS;
+  const cutoff = nowMs + normalizeCountdownDays(countdownDays) * FAVORITE_PROMOTION_WINDOW_MS;
   const candidates = [];
 
   for (let index = 0; index < keys.length; index += 1) {
@@ -212,7 +215,7 @@ export function selectFavoriteKey({
 
   // Once a non-primary favorite was promoted into the cycle, do not drop back
   // to the primary during a gap between games. Advance to the next kickoff;
-  // the normal countdown will appear when it enters the 24-hour window.
+  // the countdown will appear when it enters the configured heads-up window.
   const currentIndex = keys.indexOf(currentKey);
   const currentGame = gamesByFavorite?.[currentKey];
   if (currentIndex > 0 && currentGame?.state === "final") {

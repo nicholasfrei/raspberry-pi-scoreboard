@@ -41,7 +41,7 @@ test("shot evidence never uses score deltas, placeholders or unrelated play coor
     { x: Infinity, y: 0 }, { x: -214748340, y: -214748365 }, { x: 51, y: 4 }, { x: 25, y: -5 }, { x: 25, y: 91 }]) {
     assert.equal(normalizeBasketballShot({ ...rawShot, coordinate }).coordinate, null);
   }
-  assert.deepEqual(normalizeBasketballShot(rawShot), { made: true, pointsAttempted: 2, coordinate: { x: 23, y: 4 } });
+  assert.deepEqual(normalizeBasketballShot(rawShot), { made: true, pointsAttempted: 2, coordinate: { x: 23, y: 4 }, distanceFeet: null });
 });
 
 test("ESPN's width/length axes rotate into the actual SVG court for each team", () => {
@@ -219,12 +219,52 @@ test("shot markers expose safe text details on touch/keyboard with filled makes 
   assert.equal(v.detail.hidden, true);
 });
 
+test("college chart controls identify the league, halves/quarters/overtime and estimated markers accessibly", () => {
+  const v = fixture(new Map([[SHOT_CHART_VIEW_KEY, "all"]]));
+  for (const [league, label, period, periodLabel] of [
+    ["mens-college-basketball", "NCAAM", 1, "H1"],
+    ["mens-college-basketball", "NCAAM", 3, "OT1"],
+    ["womens-college-basketball", "NCAAW", 1, "Q1"],
+    ["womens-college-basketball", "NCAAW", 5, "OT1"],
+  ]) {
+    const g = { ...game(), league, plays: [play("estimate", { period,
+      text: "Shooter misses 24-foot three point jumper",
+      shot: { made: false, pointsAttempted: 3, coordinate: null, distanceFeet: 24 } })] };
+    v.chart.update(g);
+    assert.equal(v.toggle.hidden, false);
+    assert.match(v.svg.attributes["aria-label"], new RegExp(`${label} shot chart`));
+    const marker = v.layer.children[0];
+    assert.equal(marker.attributes["data-estimated"], "true");
+    assert.match(marker.attributes["aria-label"], new RegExp(`${periodLabel}.*Estimated location \\(24 ft; angle randomized\\)`));
+    assert.equal(marker.children.at(-2).attributes["stroke-dasharray"], "3 2");
+    assert.equal(marker.children.at(-1).attributes.fill, "none", "estimated misses remain hollow");
+    assert.match(v.legend.children.at(-1).textContent, /Estimated/);
+    assert.match(v.note.textContent, /estimated location/);
+    v.layer.click(marker);
+    assert.match(v.detail.textContent, /Estimated location/);
+    const polledMarker = marker;
+    v.chart.update(structuredClone(g));
+    assert.equal(v.layer.children[0], polledMarker, "stable estimates preserve focus on polling");
+    g.plays[0].shot.coordinate = { x: 23, y: 4 };
+    g.plays[0].shot.made = true;
+    v.chart.update(g);
+    assert.equal(v.layer.children[0].attributes["data-estimated"], "false");
+    assert.equal(v.layer.children[0].children.at(-2).attributes["stroke-dasharray"], "none");
+    assert.equal(v.layer.children[0].children.at(-1).attributes.fill, away.color);
+    assert.equal(v.note.hidden, true, "reported coordinates remove the estimated note");
+    assert.doesNotMatch(v.detail.textContent, /Estimated/);
+    v.toggle.click();
+    assert.equal(v.toggle.textContent, "All shots");
+    v.toggle.click();
+  }
+});
+
 test("blocked storage is harmless and chart controls clear for pregame, other leagues and game loss", () => {
   const v = fixture({ getItem() { throw Error("blocked"); }, setItem() { throw Error("blocked"); } });
   v.chart.update(game());
   v.toggle.click();
   assert.equal(v.layer.children.length, 2);
-  for (const change of [{ state: "scheduled" }, { league: "nfl", sport: "football" }, { league: "mens-college-basketball" }, null]) {
+  for (const change of [{ state: "scheduled" }, { league: "nfl", sport: "football" }, { league: "wnba" }, null]) {
     v.chart.update(change ? { ...game(), ...change } : null);
     assert.equal(v.toggle.hidden, true);
     assert.equal(v.legend.hidden, true);

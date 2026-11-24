@@ -5,10 +5,21 @@ import { runInNewContext } from "node:vm";
 import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "../public/favorite-scheduler.js";
 import { favoriteTeam, belongsTo } from "../public/favorite-status.js";
 import { bindThemeLogo, uiLogoCandidates } from "../public/team-logos.js";
+import { restoreFavorites } from "../public/team-picker.js";
 
 const source = (await readFile(new URL("../public/games.js", import.meta.url), "utf8")
 ).replace(/^import .*;\n/gm, "");
 const styles = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
+
+test("Scores league bar orders NFL, NCAAF, NBA, NCAAM and NCAAW after Favorites", async () => {
+  const html = await readFile(new URL("../public/games.html", import.meta.url), "utf8");
+  const nav = html.match(/<nav class="games-leagues"[\s\S]*?<\/nav>/)?.[0];
+  assert.ok(nav);
+  assert.deepEqual([...nav.matchAll(/data-(?:league|view)="([^"]+)"/g)].map((match) => match[1]),
+    ["favorites", "nfl", "college-football", "nba", "mens-college-basketball", "womens-college-basketball"]);
+  assert.deepEqual([...nav.matchAll(/>(NCAA[FMW][^<]*Top 25)<\/a>/g)].map((match) => match[1]),
+    ["NCAAF · Top 25", "NCAAM · Top 25", "NCAAW · Top 25"]);
+});
 
 test("Scores retains the matching favorite for home and away teams without borrowing another league's identity", () => {
   let remembered = "nba:sa", saved = [{ key: "nba:sa" }, { key: "college-football:251" }];
@@ -43,11 +54,11 @@ function node() {
   };
 }
 
-function setup(search = "?league=nfl") {
+function setup(search = "?league=nfl", saved = null) {
   const nodes = Object.fromEntries(["#games-title", "#games-list", "#games-status", "#games-feed-dot", "#games-refresh",
     ".games-week-control", "#games-week-toggle", "#games-week-value", "#games-week-menu",
     "#games-week-options", "#games-week", "#games-dates", "#games-date-days",
-    "#games-dates-prev", "#games-dates-next"].map((selector) => [selector, node()]));
+    "#games-dates-prev", "#games-dates-next", '[data-view="favorites"]'].map((selector) => [selector, node()]));
   nodes["#games-week-menu"].hidden = true;
   nodes[".games-week-control"].contains = (target) => [nodes[".games-week-control"], nodes["#games-week-toggle"],
     nodes["#games-week-value"], nodes["#games-week-menu"], nodes["#games-week-options"],
@@ -66,10 +77,11 @@ function setup(search = "?league=nfl") {
   };
   const history = { replaceState(_state, _title, url) { location.search = new URL(url, "http://localhost").search; } };
   const fetch = (url, options) => new Promise((resolve, reject) => requests.push({ url, options, resolve, reject }));
+  const window = { listeners: {}, setInterval() {}, addEventListener(name, callback) { this.listeners[name] = callback; } };
   runInNewContext(source, { URL, URLSearchParams, Intl, Date, Number, Boolean, AbortController, AbortSignal,
-    bindThemeLogo, uiLogoCandidates,
-    WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS, favoriteTeam, belongsTo, sessionStorage, document, location, history, fetch, window: { setInterval() {} } });
-  return { nodes, location, requests, document, removedStorageKeys };
+    bindThemeLogo, uiLogoCandidates, restoreFavorites, localStorage: { getItem: (key) => key === "scoreboard-favorites" ? saved : null },
+    WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS, favoriteTeam, belongsTo, sessionStorage, document, location, history, fetch, window });
+  return { nodes, location, requests, document, window, removedStorageKeys, saveFavorites(value) { saved = value; } };
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
@@ -117,6 +129,22 @@ test("a selected NCAAM date survives refresh and empty slates still show the cho
 
 test("the hidden basketball week control stays hidden despite its flex layout rule", () => {
   assert.match(styles, /\.games-week-control\[hidden\]\s*\{\s*display:\s*none;/);
+});
+
+test("NCAAW date browsing, titles, and empty slate copy use the women's league", async () => {
+  const { nodes, location, requests, document } = setup("?league=womens-college-basketball&date=20260201&week=3");
+  assert.equal(nodes["#games-title"].textContent, "Women’s college basketball scores");
+  assert.match(document.title, /Women’s college basketball/);
+  assert.equal(nodes[".games-week-control"].hidden, true);
+  assert.equal(nodes["#games-dates"].hidden, false);
+  assert.equal(requests[0].url, "/api/games?league=womens-college-basketball&date=20260201");
+  assert.equal(location.search, "?league=womens-college-basketball&date=20260201");
+  requests[0].resolve({ ok: true, json: async () => ({ games: [], date: "20260201", currentDate: "20260202",
+    timeZone: "America/Chicago", refreshedAt: "2026-02-02T18:00:00Z" }) });
+  await settle();
+  assert.match(nodes["#games-status"].textContent, /No NCAAW Top 25 games on this date/);
+  nodes["#games-refresh"].listeners.click();
+  assert.equal(requests[1].url, "/api/games?league=womens-college-basketball&date=20260201");
 });
 
 test("NCAAF uses the college football heading while NFL keeps its football heading", () => {
@@ -253,4 +281,73 @@ test("selecting a scores card starts a new hold even when watching the same game
   assert.equal(card.href, "/?league=nfl&game=1");
   card.listeners.click();
   assert.deepEqual(removedStorageKeys, [WATCHED_GAME_HOLD_KEY]);
+});
+
+test("Favorites loads the saved cross-league roster and links cards to their own league and favorite", async () => {
+  const saved = JSON.stringify([{ key: "nfl:dal", name: "Cowboys", mascot: "Cowboys" }, { key: "nba:lal", name: "Lakers", mascot: "Lakers" }]);
+  const { nodes, requests, location } = setup("?view=favorites&league=nba&week=3&date=20261106", saved);
+  assert.equal(nodes["#games-title"].textContent, "Favorites scores");
+  assert.equal(nodes[".games-week-control"].hidden, true);
+  assert.equal(nodes["#games-dates"].hidden, true);
+  assert.equal(location.search, "?view=favorites");
+  assert.equal(requests[0].url, "/api/teams");
+  requests[0].resolve({ ok: true, json: async () => ({ defaultKey: "nfl:dal", teams: [] }) });
+  await settle();
+  assert.equal(requests[1].url, "/api/favorite-scores?team=nfl%3Adal&team=nba%3Alal");
+  requests[1].resolve({ ok: true, json: async () => ({ favoriteCount: 2, timeZone: "America/Chicago",
+    week: { start: "20261105", end: "20261111" }, refreshedAt: "2026-11-08T18:00:00Z", games: [
+      { id: "1", league: "nfl", name: "Cowboys at Colts", state: "final", status: "Final", kickoffAt: "2026-11-08T18:00:00Z", homeAway: "home",
+        selectedTeam: { id: "11", shortName: "Colts", score: "23" }, opponent: { id: "6", abbreviation: "DAL", shortName: "Cowboys", score: "27" } },
+      { id: "2", league: "nba", name: "Lakers at Wolves", state: "scheduled", status: "Scheduled", kickoffAt: "2026-11-09T02:00:00Z", homeAway: "home",
+        selectedTeam: { id: "16", shortName: "Wolves" }, opponent: { id: "13", abbreviation: "LAL", shortName: "Lakers" } },
+    ] }) });
+  await settle();
+  const cards = nodes["#games-list"].children[0].children[0].children[1].children;
+  assert.equal(cards.length, 2, "completed and upcoming games share the date grid");
+  assert.equal(cards[0].href, "/?league=nfl&game=1&team=nfl%3Adal");
+  assert.equal(cards[1].href, "/?league=nba&game=2&team=nba%3Alal");
+  cards[1].listeners.click();
+  assert.match(cards[1].href, /&previewUntil=\d+$/);
+  assert.match(nodes["#games-week"].textContent, /Thu, Nov 5, 2026.*Wed, Nov 11, 2026/);
+  nodes["#games-refresh"].listeners.click();
+  await settle();
+  assert.equal(requests[2].url, requests[1].url, "refresh reuses the loaded roster");
+});
+
+test("Favorites honors an empty saved roster instead of restoring configured teams", async () => {
+  const { nodes, requests } = setup("?view=favorites", "[]");
+  requests[0].resolve({ ok: true, json: async () => ({ defaultKey: "nfl:dal", teams: [{ key: "nfl:dal" }] }) });
+  await settle();
+  assert.equal(requests[1].url, "/api/favorite-scores?");
+  requests[1].resolve({ ok: true, json: async () => ({ games: [], favoriteCount: 0, week: { start: "20261105", end: "20261111" }, refreshedAt: "2026-11-08T18:00:00Z" }) });
+  await settle();
+  assert.match(nodes["#games-status"].textContent, /Add favorites/);
+  assert.match(nodes["#games-list"].children[1].textContent, /No favorites saved/);
+});
+
+test("Favorites seeds a single-team installation and retains useful partial outage warnings", async () => {
+  const { nodes, requests } = setup("?view=favorites");
+  requests[0].resolve({ ok: true, json: async () => ({ defaultKey: "college-football:8", teams: [] }) });
+  await settle();
+  assert.equal(requests[1].url, "/api/favorite-scores?team=college-football%3A8");
+  requests[1].resolve({ ok: true, json: async () => ({ games: [], favoriteCount: 1, stale: true,
+    unavailableTeams: ["college-football:8"], week: { start: "20261105", end: "20261111" }, refreshedAt: "2026-11-08T18:00:00Z" }) });
+  await settle();
+  assert.match(nodes["#games-status"].textContent, /schedules are unavailable/);
+  assert.match(nodes["#games-list"].children[1].textContent, /Games may be missing/);
+});
+
+test("editing favorites in another tab cancels the old slate and reloads the browser-local roster", async () => {
+  const { nodes, requests, window, saveFavorites } = setup("?view=favorites", "[]");
+  const catalog = { ok: true, json: async () => ({ defaultKey: "nfl:dal", teams: [] }) };
+  requests[0].resolve(catalog);
+  await settle();
+  saveFavorites(JSON.stringify([{ key: "nba:lal", name: "Lakers", mascot: "Lakers" }]));
+  window.listeners.storage({ key: "scoreboard-favorites" });
+  assert.equal(requests[1].options.signal.aborted, true);
+  requests[1].resolve({ ok: true, json: async () => ({ games: [] }) });
+  requests[2].resolve(catalog);
+  await settle();
+  assert.equal(requests[3].url, "/api/favorite-scores?team=nba%3Alal");
+  assert.equal(nodes["#games-list"].children.length, 0, "a late old slate cannot replace the current roster");
 });

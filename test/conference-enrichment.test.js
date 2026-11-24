@@ -27,7 +27,7 @@ async function load(view, league, game, fetchImpl) {
 }
 
 for (const view of ["favorites", "scores"]) {
-  for (const [league, sport, groupId] of [["college-football", "football", "8"], ["mens-college-basketball", "basketball", "23"]]) {
+  for (const [league, sport, groupId] of [["college-football", "football", "8"], ["mens-college-basketball", "basketball", "23"], ["womens-college-basketball", "basketball", "23"]]) {
     test(`${view}: ${league} resolves both SEC record labels using the correct sport and caches lookups`, async () => {
       const game = matchup(groupId);
       const calls = [];
@@ -74,7 +74,7 @@ for (const view of ["favorites", "scores"]) {
   }
 }
 
-for (const league of ["college-football", "mens-college-basketball"]) {
+for (const league of ["college-football", "mens-college-basketball", "womens-college-basketball"]) {
   test(`${league}: subdivision-only metadata uses schedule membership for both competitors`, async () => {
     const groupId = league === "college-football" ? "8" : "23";
     const game = matchup("90");

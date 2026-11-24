@@ -34,9 +34,14 @@ not show football markers, down-and-distance, or drive controls. Its three
 leader cards present points, assists, and rebounds. The court is a schematic,
 not continuous tracking of players or the ball.
 
-### NBA shot chart
+Both **NCAAM · FBS** and **NCAAW · FBS** team-search tabs use football FBS school
+membership, while retaining each basketball team's own name and feed. NCAAM uses
+two halves; NCAAW uses four ten-minute quarters, halftime after Q2, and overtime
+starting at period 5. Both use NCAA court markings and the same play/leader logic.
 
-NBA courts default to the **last field-goal attempt**, with a team-colored filled
+### Basketball shot charts
+
+NBA, NCAAM and NCAAW courts default to the **last field-goal attempt**, with a team-colored filled
 circle for a make and a hollow circle for a miss. The marker remains through
 timeouts, rebounds and free throws until the next field-goal attempt. **All shots**
 in the court's top-right gutter switches to every reported field-goal attempt
@@ -47,8 +52,9 @@ The controls use the existing button style without shrinking or covering the cou
 
 Away shots are always plotted toward the left basket, home shots toward the right,
 regardless of the selected favorite or quarter. ESPN's width/length coordinates
-are rotated into the 94 × 50 ft court using its four-foot baseline offset. These
-are reported shot locations, not inferred trajectories or physical team direction.
+are rotated into the 94 × 50 ft court using its four-foot baseline offset. Valid
+reported coordinates always take priority, including in college games. These
+locations are not tracked trajectories or physical team direction.
 Tap or keyboard-activate a marker to see its team, period, clock and play text;
 tap the detail or press Escape on a marker to dismiss it.
 
@@ -56,22 +62,37 @@ The side key identifies each team and made/missed symbols. In All shots mode it
 also shows cumulative shot and free-throw makes/attempts from the visible play
 feed. Reported shots include heaves that may be excluded from official FG totals.
 Free throws are counted separately, not plotted at invented locations.
-Missing, out-of-court or placeholder coordinates and unknown results are omitted
-and reported as unavailable. An unlocated latest attempt clears the previous dot
+
+For **college field goals only**, missing, out-of-court or placeholder coordinates
+can fall back to an explicit distance in the play text, such as `24-foot` or
+`24 feet`. A seeded randomized angle places the marker exactly that many feet
+from the actual basket, across the wings, corners or top of the key. Angles are
+restricted to the court boundaries without shortening the radius; long heaves
+may extend beyond half court. The seed uses the league, game, play and shooting
+team IDs, so refreshing, reloading, switching modes/favorites and replaying the
+same shot do not relocate it. Provider corrections to distance or coordinates
+still replace its location. Estimates have a dashed white ring, an **Estimated**
+key, a status note, and an explicit distance/randomized-angle label in the marker's
+accessible name and tap details. They are illustrative locations, not measured
+shooting directions or a basis for spatial shot analytics.
+
+Without either usable coordinates or an explicit usable college distance, the
+shot remains unavailable. No distance is guessed from shot type or point value.
+Unknown results are also omitted. An unlocated latest attempt clears the previous dot
 rather than presenting an older shot as current. Refreshes replace the chart from
 the current feed so corrections/removals take effect without duplicate dots. Replay
 uses only shots taken through its selected play, including when stepping backward.
 Existing feed-delay/offline notices apply to the last reported chart as well.
-Pregame, college basketball and football do not show these NBA-specific controls.
+Pregame and football do not show shot-chart controls.
 Both backboards, rims and nets remain visible on the basketball court at all
 times. Only the basketball and its shadow appear during a made-score animation.
-The ball launches from the scoring play's reported location, using the same
+The ball launches from the scoring play's reported or labeled estimated location, using the same
 coordinate transform as its shot marker, and enters the corresponding net (away
 left, home right). The arc is illustrative, not a tracked flight path. Missing or
-invalid locations skip the ball animation rather than inventing a launch point;
+invalid locations without a usable college distance skip the ball animation;
 the score highlight still appears. Misses remain hollow circles with no ball
 animation. Makes retain filled shot markers. Reduced motion skips only the ball
-animation, not the goals. Score previews use an available reported made-shot
+animation, not the goals. Score previews use an available made-shot
 location for the preview team, or omit the ball if none is available.
 
 ### Distance-first typography
@@ -98,15 +119,33 @@ bottom-right in the same style as the dashboard feed status. The week selector
 shows regular-season weeks in ESPN's current season; it does not select past
 seasons. Changing weeks cancels the previous browser request.
 
+The **Favorites** scores tab combines every saved favorite's games across NFL,
+NCAAF (including unranked/FCS teams), NBA and men's or women's college basketball. It uses
+the current **Thursday–Wednesday** calendar week in the configured display time
+zone, not each league's different week number. Completed games remain alongside
+live and scheduled games through Wednesday; the window rolls at Thursday midnight.
+The date range appears beside the tabs. Games are ordered by start time, and a
+matchup between two favorites appears only once. Each card identifies its league
+and opens that exact game without changing favorites. An empty saved roster stays
+empty; new browsers use configured favorites (or the configured single team).
+This view reuses the shared status-only favorite schedule cache and its adaptive
+refresh/backoff policy, without requesting detailed summaries for every team.
+Unavailable or stale schedules are reported rather than presented as an empty
+successful week. The normal league tabs and their week/date controls are unchanged.
+
 Surfaces retain the GitHub Dark Dimmed palette. Helper text, placeholders and
 feed freshness share a stronger `--muted` foreground rather than the former
 low-contrast gray. A larger pixel count or Retina screenshot does not establish
 physical readability: check the 10-inch panel at the actual viewing distance.
 
 The app prioritizes a live game for the selected team. Between games, it shows
-the most recent final and previews the next matchup. **24 hours before kickoff**,
+the most recent final and previews the next matchup. **1 day (24 hours) before kickoff by default**,
 the upcoming matchup replaces the final and shows a ticking **HH:MM:SS** countdown
-in the score area, beginning at `24:00:00`. It ticks locally every second without
+in the score area, beginning at `24:00:00`. In **Settings → Heads-up countdown**,
+choose **1, 3, 5, or 7 days**. The selection applies immediately on this device,
+is saved across navigation and restarts, and also controls when scheduled favorites
+enter the automatic display cycle. Longer windows keep the same total-hours format
+(for example, 7 days starts at `168:00:00`). It ticks locally every second without
 extra feed requests. At zero it waits at `00:00:00` until ESPN confirms play, then
 restores the score. Unknown/TBD, postponed, and canceled kickoffs do not get a
 countdown. If only an upcoming game is available, it can display that game instead.
@@ -118,7 +157,7 @@ the countdown. The season is fetched dynamically; no particular matchup is hard-
 During a pregame countdown, the play-by-play panel becomes **Favorites Upcoming**
 for every league. It lists each saved favorite's live game, or its next scheduled
 matchup and start date/time in the display's timezone, mixing NFL, NCAAF, NBA and
-NCAAM favorites. Live games appear first with a **LIVE** status, followed by temporarily
+NCAAM and NCAAW favorites. Live games appear first with a **LIVE** status, followed by temporarily
 delayed or suspended games with their provider status and current matchup link;
 scheduled games follow in soonest-first order. A known date with a TBD time appears after timed games on
 that date; undated games and favorites without an upcoming game appear last.
@@ -137,16 +176,39 @@ starting **five minutes before kickoff**, including while waiting for ESPN's
 live status. It keeps that cadence throughout play, halftime, overtime, and
 temporary delays/suspensions, returning to normal after a final. The manual
 refresh button still works. Requests never overlap; a slow request can delay
-the next poll. Returning to the tab refreshes immediately.
-The server caches between-games responses for up to 20 seconds (shorter at timing
-boundaries), bypasses that cache during rapid polling, and shares concurrent feed
-requests. These are application refresh intervals, not a provider latency
-guarantee; the feed may lag TV or radio.
+the next poll, and a refresh that exceeds its interval gets at least a one-second
+pause rather than an immediate catch-up request. Returning to the tab or the
+browser reporting restored connectivity refreshes immediately.
+
+Favorites and exact games opened from Scores share a **nine-second live cache
+window**, expiring just ahead of the ten-second browser poll to tolerate timer
+and network jitter without accidentally skipping every other poll.
+Raw game summaries and schedules are shared by upstream URL across
+views, while each team perspective receives an isolated copy. Different leagues,
+events, seasons and date/week queries have separate keys. Metadata and standings
+keep their existing longer resource-specific TTLs. Raw-cache memory is bounded.
+Freshness is measured from the start of the upstream request; a second view
+cannot extend an older snapshot's life by caching it again. Countdown/pregame
+boundaries shorten both raw and normalized cache lifetimes. Between-games views
+cache for at most 20 seconds, and the scores list for at most 15 seconds.
+These are application refresh intervals, not a provider latency guarantee;
+the feed may lag TV or radio.
 
 If a refresh fails after a successful load, cached data is marked stale and
 the live ball is hidden. If only the game summary fails, scores can still
-update without play-by-play. Caches are in memory: restarting while offline
-does not preserve the previous game data.
+update without play-by-play. Failed startup requests retry after about five
+seconds instead of using the five-minute between-games interval. Repeated main
+feed failures use approximately 5, 10, 20, 40, then 60 seconds, with up to 20%
+positive jitter and a one-minute cap. A successful fresh response resets the
+failure count; an HTTP-200 stale fallback does not. Manual refresh and reconnect
+can request an earlier check, but cannot bypass the server's upstream cooldown.
+Backoff is shared per upstream resource, so a failing game or optional metadata
+endpoint does not block healthy resources. Cold API failures expose `retryAt`
+and a `Retry-After` header; cached stale responses retain their original
+`refreshedAt` and include the retry deadline. Favorite schedule failures use the
+same capped backoff, while successful status-only schedules retain their
+adaptive cadence. Caches are in memory: restarting while offline does not
+preserve the previous game data.
 
 ## Teams, records, and the field
 
@@ -379,6 +441,12 @@ cable channel numbers.
 
 ## Big-play takeovers
 
+Tap or click anywhere on an active takeover to dismiss it immediately and return
+to the normal scoreboard. Its dismiss button is also keyboard-accessible.
+Dismissal cancels the event timer and any basketball animation; the same event
+does not replay on the next refresh. Future events still appear normally, and
+automatic durations are unchanged.
+
 New live interceptions, fumble recoveries (including recovered muffed punts),
 turnovers on downs, sacks, tackles for loss, accepted penalties, separately
 recorded defensive two-point conversions, blocked field goals, and blocked punts replace the main score panel
@@ -408,7 +476,7 @@ takeover also updates that score on refresh without restarting its timer.
 
 ### Basketball events
 
-NBA and men's college basketball use play text as well as ESPN's event type to
+NBA and men's or women's college basketball use play text as well as ESPN's event type to
 recognize timeouts, turnovers (including traveling and offensive-foul turnovers),
 made dunks, made three-pointers, and free throws. Made and missed free throws have
 distinct labels, including technical and flagrant attempts. Missed or blocked

@@ -88,6 +88,7 @@ test("concurrent favorite schedule loads are limited to four upstream requests",
     return response(/teams\/(\d+)\//.exec(url)[1], []);
   } });
   const pending = Array.from({ length: 8 }, (_, i) => load(`college-football:${i + 10}`));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(releases.length, 4);
   while (releases.length) {
     releases.shift()();
@@ -109,14 +110,18 @@ test("basketball favorites use basketball endpoints and ending-year seasons at e
       calls.push(url);
       return response("24", [event("next", "24", "pre", Date.parse(date) + hour)]);
     } });
-    const [nba, college] = await Promise.all([load("nba:24"), load("mens-college-basketball:24")]);
+    const [nba, college, women] = await Promise.all([load("nba:24"), load("mens-college-basketball:24"), load("womens-college-basketball:24")]);
     assert.equal(nba.stale, false);
     assert.equal(college.stale, false);
+    assert.equal(women.stale, false);
+    assert.equal(women.games[0].sport, "basketball");
     assert.equal(nba.games[0].sport, "basketball");
     assert.ok(calls.includes(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/teams/24/schedule?season=${nbaSeason}`));
     assert.ok(calls.includes(`https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/teams/24/schedule?season=${collegeSeason}`));
+    assert.ok(calls.includes(`https://site.api.espn.com/apis/site/v2/sports/basketball/womens-college-basketball/teams/24/schedule?season=${collegeSeason}`));
     await assert.rejects(load("nba:lakers"), /Invalid favorite/);
     await assert.rejects(load("mens-college-basketball:ark"), /Invalid favorite/);
+    await assert.rejects(load("womens-college-basketball:ark"), /Invalid favorite/);
   }
 });
 

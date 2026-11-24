@@ -32,7 +32,7 @@ test("both court ends render only the selected league after league switches", {
         canvas.width = 4000; canvas.height = 1760;
         const context = canvas.getContext('2d', { willReadFrequently: true });
         const results = [];
-        for (const league of ['nba', 'mens-college-basketball', 'nba']) {
+        for (const league of ['nba', 'mens-college-basketball', 'womens-college-basketball', 'nba']) {
           svg.dataset.league = league;
           const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' }));
           const image = new Image(); image.src = url; await image.decode();
@@ -63,7 +63,7 @@ test("both court ends render only the selected league after league switches", {
     const encoded = stdout.match(/data-result="([^"]+)"/)?.[1];
     assert.ok(encoded, `browser did not finish rendering: ${stdout.match(/data-(?:error|stage)="[^"]+"/g)?.join(" ") ?? stdout.slice(0, 1000)}`);
     const results = JSON.parse(encoded.replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
-    assert.equal(results.length, 6);
+    assert.equal(results.length, 8);
     for (const result of results) {
       const nba = result.league === "nba";
       assert.deepEqual([result.nbaLane, result.collegeLane, result.nbaArc, result.collegeArc],

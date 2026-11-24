@@ -63,11 +63,18 @@ test("server serves every startup module so the dashboard can leave its loading 
   assert.match(await gamesPage.text(), /Back/);
   assert.equal((await fetch(`http://127.0.0.1:${port}/api/games?league=mlb`)).status, 400);
   assert.equal((await fetch(`http://127.0.0.1:${port}/api/favorite-games?team=nba:lakers`)).status, 400);
+  assert.equal((await fetch(`http://127.0.0.1:${port}/api/favorite-scores?team=nba:lakers`)).status, 400);
+  assert.equal((await fetch(`http://127.0.0.1:${port}/api/favorite-scores?${new URLSearchParams(Array(201).fill(["team", "nfl:dal"]))}`)).status, 400);
+  const emptyFavorites = await (await fetch(`http://127.0.0.1:${port}/api/favorite-scores`)).json();
+  assert.deepEqual(emptyFavorites.games, []);
+  assert.equal(emptyFavorites.favoriteCount, 0);
+  assert.equal(emptyFavorites.stale, false);
+  assert.match(emptyFavorites.week.start, /^\d{8}$/);
   const oldSeason = await fetch(`http://127.0.0.1:${port}/api/games?league=nfl&week=5&season=2025`);
   assert.equal(oldSeason.status, 400);
   assert.match((await oldSeason.json()).error, /current season/);
   assert.equal((await fetch(`http://127.0.0.1:${port}/api/game?league=nfl&id=invalid`)).status, 400);
-  for (const query of ["league=nfl&division=fbs", "league=college-football&division=other", "league=nba&division=fbs", "league=mens-college-basketball&division=fcs", "division=fcs"]) {
+  for (const query of ["league=nfl&division=fbs", "league=college-football&division=other", "league=nba&division=fbs", "league=mens-college-basketball&division=fcs", "league=womens-college-basketball&division=fcs", "division=fcs"]) {
     assert.equal((await fetch(`http://127.0.0.1:${port}/api/teams/search?${query}`)).status, 400);
   }
   const catalogResponse = await fetch(`http://127.0.0.1:${port}/api/teams`);

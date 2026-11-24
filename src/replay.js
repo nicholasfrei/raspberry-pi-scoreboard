@@ -10,6 +10,7 @@ export const REPLAY_GAMES = {
   college: { id: "401856732", league: "college-football", teamId: "251", file: "college-football/401856732.json.gz", label: "Texas vs Ole Miss" },
   nba: { id: "401809991", league: "nba", teamId: "13", file: "nba/401809991.json.gz", label: "Lakers at Timberwolves" },
   ncaam: { id: "401906863", league: "mens-college-basketball", teamId: "251", file: "mens-college-basketball/401906863.json.gz", label: "Chicago State at Texas" },
+  ncaaw: { id: "401807597", league: "womens-college-basketball", teamId: "251", file: "womens-college-basketball/401807597.json.gz", label: "Oklahoma at Texas" },
 };
 
 // Completed summaries contain the entire game, not historical live snapshots.

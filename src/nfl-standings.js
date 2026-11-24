@@ -1,3 +1,5 @@
+import { getEspnClient } from "./espn-client.js";
+
 const caches = new WeakMap();
 const CACHE_TTL_MS = 60_000;
 const ORDINALS = ["1st", "2nd", "3rd", "4th"];
@@ -8,14 +10,12 @@ export async function getNflDivisionStandings(season, fetchImpl = fetch) {
   const previous = cache.get(season);
   if (previous && previous.expiresAt > Date.now()) return previous.standings;
   try {
-    const response = await fetchImpl(`https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=${season}&type=2&level=3`, {
-      signal: AbortSignal.timeout(5_000),
+    const { data } = await getEspnClient(fetchImpl).request(`https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=${season}&type=2&level=3`, {
+      ttlMs: CACHE_TTL_MS, timeoutMs: 5_000,
+      validate(data) {
+        if (Number(data.season?.year) !== Number(season) || !Array.isArray(data.children)) throw new Error("Unexpected NFL standings season or groups");
+      },
     });
-    if (!response.ok) throw new Error("NFL division standings unavailable");
-    const data = await response.json();
-    if (Number(data.season?.year) !== Number(season) || !Array.isArray(data.children)) {
-      throw new Error("Unexpected NFL standings season or groups");
-    }
     const standings = new Map();
     for (const conference of data.children) {
       for (const division of conference.children ?? []) {

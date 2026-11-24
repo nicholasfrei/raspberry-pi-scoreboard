@@ -34,7 +34,7 @@ export function teamBrand(team, league = "college-football") {
   const brand = {
     location,
     mascot: team.name ?? team.displayName?.replace(`${location} `, "")
-      ?? (league === "nba" || league === "mens-college-basketball" ? "Basketball" : "Football"),
+      ?? (["nba", "mens-college-basketball", "womens-college-basketball"].includes(league) ? "Basketball" : "Football"),
     color: hex(team.color, "#222222"),
     alternateColor: hex(team.alternateColor, "#FFFFFF"),
     ...override,

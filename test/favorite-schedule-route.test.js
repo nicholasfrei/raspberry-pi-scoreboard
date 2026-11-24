@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
-test("favorites HTTP route accepts NBA picker abbreviations as well as numeric IDs", { timeout: 15_000 }, async (t) => {
+test("favorites HTTP route accepts NBA aliases and numeric NBA, NCAAM and NCAAW IDs", { timeout: 15_000 }, async (t) => {
   const reservation = createServer();
   reservation.listen(0, "127.0.0.1");
   await once(reservation, "listening");
@@ -16,10 +16,12 @@ test("favorites HTTP route accepts NBA picker abbreviations as well as numeric I
   const preload = `globalThis.fetch = async (url) => {
     const parsed = new URL(url);
     const key = parsed.pathname.split("/").at(-2);
+    const league = parsed.pathname.split("/").at(-4);
     if (parsed.origin !== "https://site.api.espn.com"
-        || parsed.pathname !== "/apis/site/v2/sports/basketball/nba/teams/" + key + "/schedule"
-        || !["sa", "lal", "24", "13"].includes(key)) throw new Error("Unexpected upstream request: " + url);
-    const id = { sa: "24", lal: "13", "24": "24", "13": "13" }[key];
+        || !["nba", "mens-college-basketball", "womens-college-basketball"].includes(league)
+        || parsed.pathname !== "/apis/site/v2/sports/basketball/" + league + "/teams/" + key + "/schedule"
+        || !["sa", "lal", "24", "13", "251"].includes(key)) throw new Error("Unexpected upstream request: " + url);
+    const id = { sa: "24", lal: "13", "24": "24", "13": "13", "251": "251" }[key];
     return { ok: true, json: async () => ({ team: { id }, events: [{
       id: "next-" + id, date: new Date(Date.now() + 3600000).toISOString(), competitions: [{
         status: { type: { state: "pre" } }, competitors: [
@@ -46,7 +48,8 @@ test("favorites HTTP route accepts NBA picker abbreviations as well as numeric I
     once(server, "exit").then(([code]) => { throw new Error(`Server exited with ${code}: ${errors}`); }),
   ]);
 
-  for (const [key, id] of [["nba:sa", "24"], ["nba:lal", "13"], ["nba:24", "24"], ["nba:13", "13"]]) {
+  for (const [key, id] of [["nba:sa", "24"], ["nba:lal", "13"], ["nba:24", "24"], ["nba:13", "13"],
+    ["mens-college-basketball:251", "251"], ["womens-college-basketball:251", "251"]]) {
     const response = await fetch(`http://127.0.0.1:${port}/api/favorite-games?team=${encodeURIComponent(key)}`);
     assert.equal(response.status, 200, `${key} must be accepted by the route: ${errors}`);
     const schedule = await response.json();
@@ -55,7 +58,7 @@ test("favorites HTTP route accepts NBA picker abbreviations as well as numeric I
     assert.equal(schedule.teamId, id);
     assert.equal(schedule.games[0].selectedTeam.id, id);
   }
-  for (const key of ["nba:lakers", "nba:../sa", "mens-college-basketball:ark", "college-football:tex", "mlb:sa"]) {
+  for (const key of ["nba:lakers", "nba:../sa", "mens-college-basketball:ark", "womens-college-basketball:tex", "college-football:tex", "mlb:sa"]) {
     const response = await fetch(`http://127.0.0.1:${port}/api/favorite-games?team=${encodeURIComponent(key)}`);
     assert.equal(response.status, 400, `${key} remains invalid`);
   }

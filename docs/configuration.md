@@ -32,13 +32,18 @@ Supported ESPN URL paths:
 - `nfl/team/_/id/<id>/<slug>`
 - `nba/team/_/name/<abbreviation>/<slug>` or `nba/team/_/id/<id>/<slug>`
 - `mens-college-basketball/team/_/id/<id>/<slug>`
+- `womens-college-basketball/team/_/id/<id>/<slug>`
 
 The descriptive slug is optional. Schedule pages and Gamecast links are not
-supported configuration inputs. NBA and men's college basketball teams can be
+supported configuration inputs. NBA and men's or women's college basketball teams can be
 searched and added from the team picker; they can also be configured as
-`teamUrl` entries in the `favorites` array. The NCAAM · FBS search tab includes
+`teamUrl` entries in the `favorites` array. The NCAAM · FBS and NCAAW · FBS search tabs include
 basketball teams from schools in the football FBS division. The bundled
 favorites remain NFL and NCAAF.
+
+For example, Texas women's basketball uses
+`https://www.espn.com/womens-college-basketball/team/_/id/251/texas-longhorns`.
+Men's and women's favorites have separate keys and feeds even for the same school.
 
 The selected team controls the accent color, league, game selection, predictor
 percentages, and highlight previews. The field always uses the

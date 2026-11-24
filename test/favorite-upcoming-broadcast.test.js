@@ -26,7 +26,7 @@ function render(schedule) {
 const channel = (content) => content.children.find((child) => child.className?.includes("favorite-upcoming-broadcast"));
 
 test("favorites upcoming displays the boxed TV channel beside kickoff", async () => {
-  for (const [league, teamId] of [["nfl", "6"], ["college-football", "8"], ["nba", "24"], ["mens-college-basketball", "8"]]) {
+  for (const [league, teamId] of [["nfl", "6"], ["college-football", "8"], ["nba", "24"], ["mens-college-basketball", "8"], ["womens-college-basketball", "8"]]) {
     const team = { key: `${league}:${teamId}`, name: "Favorite" };
     const calls = [];
     const load = createFavoriteSchedules({ now: () => Date.parse("2026-11-06T18:00:00Z"), fetchImpl: async (url) => {

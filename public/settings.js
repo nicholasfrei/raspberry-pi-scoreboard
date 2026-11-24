@@ -1,3 +1,5 @@
+import { COUNTDOWN_DAYS, COUNTDOWN_CHANGE_EVENT, getCountdownDays, setCountdownDays } from "./countdown-settings.js";
+
 const themes = [
   ["github-dimmed", "Dark Dimmed", "#22272e", "#adbac7", "#539bf5"],
   ["espn-white", "White", "#ffffff", "#202124", "#d00a0a"],
@@ -15,12 +17,32 @@ settings.innerHTML = `
   <div class="app-dialog-heading"><h2 id="app-settings-title">Settings</h2><button type="button" data-close aria-label="Close settings">×</button></div>
   <p>Choose a theme. Changes apply immediately on this device.</p>
   <div class="theme-options" role="group" aria-label="App theme"></div>
+  <h3 id="countdown-settings-title">Heads-up countdown</h3>
+  <p>Choose how early to show the next game's countdown. 1 day is 24 hours. Changes apply immediately on this device.</p>
+  <div class="countdown-options" role="group" aria-labelledby="countdown-settings-title"></div>
   <p class="settings-status" role="status"></p>
   <div class="app-dialog-actions"><button type="button" data-close>Done</button></div>`;
 const options = settings.querySelector(".theme-options");
+const countdownOptions = settings.querySelector(".countdown-options");
 const updateSelection = () => {
   for (const button of options.children) button.setAttribute("aria-pressed", String(button.dataset.theme === document.documentElement.dataset.theme));
+  for (const button of countdownOptions.children) button.setAttribute("aria-pressed", String(Number(button.dataset.days) === getCountdownDays()));
 };
+for (const days of COUNTDOWN_DAYS) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.dataset.days = days;
+  button.textContent = days === 1 ? "1 day" : `${days} days`;
+  button.addEventListener("click", () => {
+    const saved = setCountdownDays(days);
+    updateSelection();
+    settings.querySelector(".settings-status").textContent = saved
+      ? `${button.textContent} countdown saved.`
+      : `${button.textContent} countdown applied. This browser cannot save it after reload.`;
+  });
+  countdownOptions.append(button);
+}
+window.addEventListener(COUNTDOWN_CHANGE_EVENT, updateSelection);
 for (const [id, label, background, foreground, accent] of themes) {
   const button = document.createElement("button");
   button.type = "button";

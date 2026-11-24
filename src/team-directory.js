@@ -4,7 +4,7 @@ const SITE_URL = "https://site.api.espn.com/apis/site/v2/sports";
 const CORE_URL = "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football";
 // Preserve the unfiltered directory's football-only behavior for existing clients.
 export const TEAM_LEAGUES = ["nfl", "college-football"];
-export const SUPPORTED_TEAM_LEAGUES = [...TEAM_LEAGUES, "nba", "mens-college-basketball"];
+export const SUPPORTED_TEAM_LEAGUES = [...TEAM_LEAGUES, "nba", "mens-college-basketball", "womens-college-basketball"];
 const COLLEGE_GROUPS = { fbs: 80, fcs: 81 };
 
 /** Cache the ESPN directory, including in-flight requests; failed requests can retry. */
@@ -70,18 +70,18 @@ export function createTeamDirectory({ fetchImpl = fetch } = {}) {
     async list(league, division) {
       if (division) {
         if (league === "college-football") return divisionTeams(division);
-        if (league === "mens-college-basketball" && division === "fbs") {
+        if (["mens-college-basketball", "womens-college-basketball"].includes(league) && division === "fbs") {
           // FBS is a football classification; match basketball teams by ESPN school ID.
           const [basketball, football] = await Promise.all([leagueTeams(league), divisionTeams("fbs")]);
           const ids = new Set(football.map((team) => team.id));
           return basketball.teams.filter((team) => ids.has(team.id));
         }
-        throw new Error("College division requires college football or men's basketball FBS schools");
+        throw new Error("College division requires college football or college basketball FBS schools");
       }
       return league ? (await leagueTeams(league)).teams : (await Promise.all(TEAM_LEAGUES.map(leagueTeams))).flatMap((entry) => entry.teams);
     },
     async find(key) {
-      const match = /^(nfl|college-football|nba|mens-college-basketball):([a-z0-9]+)$/.exec(key ?? "");
+      const match = /^(nfl|college-football|nba|mens-college-basketball|womens-college-basketball):([a-z0-9]+)$/.exec(key ?? "");
       if (!match) return undefined;
       return (await leagueTeams(match[1])).teams.find((team) => team.key === key || `${team.league}:${team.id}` === key);
     },

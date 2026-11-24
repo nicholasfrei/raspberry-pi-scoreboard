@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { createReplayFrames, REPLAY_GAMES } from "../src/replay.js";
 import { comparePlays } from "../src/play-order.js";
 
-for (const key of ["nba", "ncaam"]) {
+for (const key of ["nba", "ncaam", "ncaaw"]) {
   test(`${REPLAY_GAMES[key].label}: basketball replay reveals only recorded plays and scores`, async () => {
     const option = REPLAY_GAMES[key];
     const summary = JSON.parse(gunzipSync(await readFile(new URL(`fixtures/games/${option.file}`, import.meta.url))));

@@ -1,3 +1,5 @@
+import { getEspnClient } from "./espn-client.js";
+
 const caches = new WeakMap();
 const CACHE_TTL_MS = 60_000;
 
@@ -14,14 +16,12 @@ export async function getNbaConferenceStandings(season, fetchImpl = fetch) {
   const previous = cache.get(season);
   if (previous && previous.expiresAt > Date.now()) return previous.standings;
   try {
-    const response = await fetchImpl(`https://site.api.espn.com/apis/v2/sports/basketball/nba/standings?season=${season}&type=2&level=2`, {
-      signal: AbortSignal.timeout(5_000),
+    const { data } = await getEspnClient(fetchImpl).request(`https://site.api.espn.com/apis/v2/sports/basketball/nba/standings?season=${season}&type=2&level=2`, {
+      ttlMs: CACHE_TTL_MS, timeoutMs: 5_000,
+      validate(data) {
+        if (Number(data.season?.year) !== Number(season) || !Array.isArray(data.children)) throw new Error("Unexpected NBA standings season or conferences");
+      },
     });
-    if (!response.ok) throw new Error("NBA conference standings unavailable");
-    const data = await response.json();
-    if (Number(data.season?.year) !== Number(season) || !Array.isArray(data.children)) {
-      throw new Error("Unexpected NBA standings season or conferences");
-    }
     // An incomplete refresh must not erase a previously verified conference.
     // Cache keys include the season, so an old season can never fill a new one.
     const standings = new Map(previous?.standings);

@@ -46,7 +46,8 @@ function view() {
       const classes = new Set();
       const attributes = new Map();
       nodes.set(selector, {
-        hidden: false, textContent: "", innerHTML: "", dataset: {},
+        hidden: false, textContent: "", innerHTML: "", dataset: {}, listeners: {},
+        addEventListener(name, callback) { this.listeners[name] = callback; },
         style: { setProperty(key, value) { this[key] = value; } },
         classList: { add: (...names) => names.forEach((name) => classes.add(name)),
           remove: (...names) => names.forEach((name) => classes.delete(name)), contains: (name) => classes.has(name) },
@@ -220,6 +221,29 @@ test("corrections, stale feeds and game changes still dismiss an active celebrat
     assert.equal(v.overlay.hidden, true);
     assert.equal(v.timers.size, 0);
   }
+});
+
+test("clicking a celebration restores the normal panel, cancels its timer and does not replay the event", () => {
+  const v = highlightView();
+  const { spotlight: game, event } = celebrationPreview("dallas");
+  const liveEvent = { ...event, id: "td", sequence: 2, occurredAt: new Date().toISOString() };
+  game.highlights = [];
+  game.latestPlaySequence = 1;
+  v.updateHighlights({ spotlight: game });
+  game.highlights = [liveEvent];
+  game.latestPlaySequence = 2;
+  v.updateHighlights({ spotlight: game });
+  assert.equal(v.overlay.hidden, false);
+  v.overlay.listeners.click();
+  assert.equal(v.overlay.hidden, true);
+  assert.equal(v.timers.size, 0);
+  assert.equal(v.node(".score-panel").classList.contains("has-highlight"), false);
+  assert.equal(v.node(".matchup").getAttribute("aria-hidden"), undefined);
+  v.updateHighlights({ spotlight: game });
+  assert.equal(v.overlay.hidden, true, "the same event stays dismissed on the next poll");
+  v.showHighlight({ ...liveEvent, id: "next" }, game);
+  assert.equal(v.overlay.hidden, false, "dismissing one event does not disable future celebrations");
+  assert.match(html, /<button id="highlight-dismiss" class="scores-link highlight-dismiss" type="button" aria-label="Dismiss celebration and return to scoreboard">Dismiss<\/button>/);
 });
 
 test("right-side art reserves its own column and reduced motion leaves a still illustration", () => {

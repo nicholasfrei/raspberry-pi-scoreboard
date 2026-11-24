@@ -88,6 +88,25 @@ test("kickoff times use the configured timezone without displaying a timezone ab
   assert.equal(formatTime("2026-07-15T00:15:00Z"), "7:15 PM");
 });
 
+test("NCAAW clock uses quarters and period-five overtime while NCAAM still uses halves", () => {
+  const { updateGame, elements } = gameView();
+  for (const [league, period, status, expected] of [
+    ["womens-college-basketball", 1, "1st Quarter", "Q1"],
+    ["womens-college-basketball", 2, "Halftime", "HALFTIME"],
+    ["womens-college-basketball", 3, "3rd Quarter", "Q3"],
+    ["womens-college-basketball", 4, "4th Quarter", "Q4"],
+    ["womens-college-basketball", 5, "Overtime", "OT1"],
+    ["womens-college-basketball", 6, "Overtime", "OT2"],
+    ["mens-college-basketball", 1, "1st Half", "1ST HALF"],
+    ["mens-college-basketball", 2, "2nd Half", "2ND HALF"],
+    ["mens-college-basketball", 3, "Overtime", "OT1"],
+  ]) {
+    updateGame({ ...game, sport: "basketball", league, period, status });
+    assert.equal(elements.gameClock.children[0].textContent, expected);
+    assert.equal(elements.gameClock.children[1]?.textContent ?? null, expected === "HALFTIME" ? null : game.clock);
+  }
+});
+
 test("clock turns red only in the final two minutes of Q2 and Q4", () => {
   const { updateGame, elements } = gameView();
   for (const [period, clock, status, expected] of [
@@ -168,7 +187,7 @@ test("Next Up builds full names from team location and mascot when display names
   assert.equal(elements.nextDetail.children[2].textContent, "TBD");
 });
 
-for (const league of ["nfl", "college-football", "nba", "mens-college-basketball"]) {
+for (const league of ["nfl", "college-football", "nba", "mens-college-basketball", "womens-college-basketball"]) {
   for (const route of ["favorites", "upcoming", "scores previous week", "scores current week", "scores future week"]) {
     test(`${league} ${route}: scheduled uses its own predictor, live uses its own probability, final advances`, () => {
       const { updateGame, elements, querySelector } = gameView(route === "favorites" ? null : { id: "opened" });

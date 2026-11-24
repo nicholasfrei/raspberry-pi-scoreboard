@@ -9,18 +9,19 @@ import { fixtureMetadata } from "../scripts/capture-game-fixtures.js";
 
 const root = new URL("./fixtures/games/", import.meta.url);
 const manifest = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
-const leagues = ["nba", "mens-college-basketball"];
+const leagues = ["nba", "mens-college-basketball", "womens-college-basketball"];
 const entries = manifest.filter((entry) => leagues.includes(entry.league));
 
-test("the shared catalog contains exactly 50 NBA and 50 NCAAM complete games, without orphan files", async () => {
-  assert.equal(manifest.length, 230);
+test("the shared catalog contains 50 NBA, 50 NCAAM and 10 NCAAW complete games, without orphan files", async () => {
+  assert.equal(manifest.length, 240);
   assert.equal(new Set(manifest.map((entry) => `${entry.league}:${entry.id}`)).size, manifest.length);
   assert.equal(manifest.filter((entry) => entry.league === "nfl").length, 62);
   assert.equal(manifest.filter((entry) => entry.league === "college-football").length, 68);
   for (const league of leagues) {
     const games = entries.filter((entry) => entry.league === league);
-    assert.equal(games.length, 50, league);
-    assert.equal(new Set(games.map((entry) => entry.id)).size, 50, league);
+    const count = league === "womens-college-basketball" ? 10 : 50;
+    assert.equal(games.length, count, league);
+    assert.equal(new Set(games.map((entry) => entry.id)).size, count, league);
     assert.deepEqual((await readdir(new URL(`${league}/`, root))).sort(),
       games.map((entry) => `${entry.id}.json.gz`).sort());
   }

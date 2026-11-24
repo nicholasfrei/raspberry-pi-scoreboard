@@ -14,5 +14,10 @@ export function normalizeBasketballShot(play) {
   // baseline is valid; huge negative sentinel values used for FTs are not.
   const coordinate = Number.isFinite(x) && Number.isFinite(y)
     && x >= 0 && x <= 50 && y >= -4 && y <= 90 ? { x, y } : null;
-  return { made, pointsAttempted: [1, 2, 3].includes(points) ? points : null, coordinate };
+  // College descriptions commonly report "24-foot three point jumper" even
+  // when a provider omits the chart coordinates. Never infer a distance from
+  // the point value, shot type, or a score change.
+  const distance = text.match(/(?:^|[^\w.+-])(\d+(?:\.\d+)?)\s*[-\u2010-\u2015]?\s*(?:foot|feet)\b/i);
+  const distanceFeet = distance && Number.isFinite(Number(distance[1])) ? Number(distance[1]) : null;
+  return { made, pointsAttempted: [1, 2, 3].includes(points) ? points : null, coordinate, distanceFeet };
 }

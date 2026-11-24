@@ -183,7 +183,7 @@ body {
 
 .score-topline { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding: 8px 24px; border-bottom: 1px solid var(--panel-border); }
 .topline-actions { display: flex; flex: none; align-items: center; gap: 12px; }
-.topline-actions .scores-link, .drive-heading .scores-link { min-height: 48px; padding: 8px 14px; background: var(--panel); }
+.topline-actions .scores-link, .drive-heading .scores-link, .highlight-dismiss { min-height: 48px; padding: 8px 14px; background: var(--panel); }
 .status-pill { display: inline-flex; align-items: center; gap: 9px; padding: 8px 12px; border-radius: 5px; color: #cdd9e5; background: var(--panel); font-size: var(--type-control); font-weight: 700; letter-spacing: .08em; }
 .status-pill i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
 .status-pill.is-live { color: #ffb0ab; background: #352423; }
@@ -343,6 +343,7 @@ body {
    that tree and match each line group without relying on outside ancestors. */
 .basketball-court { --court-nba-display: inline; --court-college-display: none; }
 .basketball-court[data-league="mens-college-basketball"] { --court-nba-display: none; --court-college-display: inline; }
+.basketball-court[data-league="womens-college-basketball"] { --court-nba-display: none; --court-college-display: inline; }
 .court-nba-lines { display: var(--court-nba-display); }
 .court-college-lines { display: var(--court-college-display); }
 /* Permanent dimensional goals replace the flat rim circles at both ends.
@@ -435,7 +436,9 @@ body {
   gap: 4px 22px; padding: 18px 32px; border-radius: inherit;
   color: #fff; background: linear-gradient(115deg, var(--event-color), #1c2128 90%);
   box-shadow: inset 0 0 0 2px var(--event-color);
+  cursor: pointer;
 }
+.highlight-dismiss { position: absolute; top: 8px; right: 12px; cursor: pointer; }
 .highlight-context { grid-column: 2; color: #fff; font-size: var(--type-control); font-weight: 800; letter-spacing: .2em; }
 .highlight-logo { grid-column: 1; grid-row: 1 / 4; align-self: center; text-align: center; }
 .highlight-logo img { width: 100%; height: 140px; object-fit: contain; }

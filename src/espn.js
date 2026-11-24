@@ -5,11 +5,11 @@ import { teamStats } from "./team-stats.js";
 import { DEFAULT_CONFIG } from "./config.js";
 import { getNflDivisionStandings } from "./nfl-standings.js";
 import { getNbaConferenceStandings } from "./nba-standings.js";
+import { getEspnClient, SOURCE_EXPIRES_AT, validateSummary } from "./espn-client.js";
 
 const SITE_URL = "https://site.api.espn.com/apis/site/v2/sports";
 export const espnSport = (league) => league === "nfl" || league === "college-football" ? "football" : "basketball";
 export const espnLeagueUrl = (league) => `${SITE_URL}/${espnSport(league)}/${league}`;
-const REQUEST_TIMEOUT_MS = 10_000;
 const TEAM_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // Pro team metadata can include current standings, which change on game day.
 const PRO_TEAM_CACHE_TTL_MS = 60_000;
@@ -20,12 +20,11 @@ const conferenceMembershipCaches = new WeakMap();
 
 /** Lightweight metadata lookup for favorite buttons; does not load game feeds. */
 export async function getTeamChoice(config, { fetchImpl = fetch } = {}) {
-  const response = await fetchImpl(`${espnLeagueUrl(config.league)}/teams/${config.teamKey}`, {
-    signal: AbortSignal.timeout(3_000),
+  const { data: { team } } = await getEspnClient(fetchImpl).request(`${espnLeagueUrl(config.league)}/teams/${config.teamKey}`, {
+    ttlMs: ["nfl", "nba"].includes(config.league) ? PRO_TEAM_CACHE_TTL_MS : TEAM_CACHE_TTL_MS,
+    timeoutMs: 3_000,
+    validate(data) { if (!data.team?.displayName || !data.team.name) throw new Error("Incomplete team metadata"); },
   });
-  if (!response.ok) throw new Error(`Team metadata HTTP ${response.status}`);
-  const { team } = await response.json();
-  if (!team?.displayName || !team.name) throw new Error("Incomplete team metadata");
   const { logo, logos, defaultLogo, darkLogo, color } = teamBrand(team, config.league);
   return { name: team.displayName, mascot: team.name, logo, logos, defaultLogo, darkLogo, color };
 }
@@ -38,12 +37,10 @@ async function getConference(id, league, fetchImpl) {
   const previous = cache.get(key);
   if (previous && previous.expiresAt > Date.now()) return previous.conference;
   try {
-    const response = await fetchImpl(`https://sports.core.api.espn.com/v2/sports/${espnSport(league)}/leagues/${league}/groups/${id}`, {
-      signal: AbortSignal.timeout(5_000),
+    const { data: group } = await getEspnClient(fetchImpl).request(`https://sports.core.api.espn.com/v2/sports/${espnSport(league)}/leagues/${league}/groups/${id}`, {
+      ttlMs: TEAM_CACHE_TTL_MS, timeoutMs: 5_000,
+      validate(data) { if (String(data.id) !== id || !data.isConference) throw new Error("Invalid conference metadata"); },
     });
-    if (!response.ok) throw new Error("Conference lookup unavailable");
-    const group = await response.json();
-    if (String(group.id) !== id || !group.isConference) throw new Error("Invalid conference metadata");
     const name = group.shortName ?? group.abbreviation ?? group.name ?? null;
     // Core groups usually omit artwork; ESPN's conference CDN uses the same ID.
     // Independents are grouped for standings but have no conference to paint.
@@ -70,20 +67,22 @@ async function getConference(id, league, fetchImpl) {
 // example, FBS) rather than its current conference. The schedule endpoint's
 // top-level team metadata carries the current conference group.
 async function getCurrentConferenceGroup(id, league, fetchImpl) {
-  if (!["college-football", "mens-college-basketball"].includes(league) || !/^\d+$/.test(id ?? "")) return null;
+  if (!["college-football", "mens-college-basketball", "womens-college-basketball"].includes(league) || !/^\d+$/.test(id ?? "")) return null;
   let cache = conferenceMembershipCaches.get(fetchImpl);
   if (!cache) conferenceMembershipCaches.set(fetchImpl, cache = new Map());
   const key = `${league}:${id}`;
   const previous = cache.get(key);
   if (previous && previous.expiresAt > Date.now()) return previous.group;
   try {
-    const response = await fetchImpl(`${espnLeagueUrl(league)}/teams/${id}/schedule`, {
-      headers: { "user-agent": "FootballScoreboard/0.3 (personal display)" },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    const { data: { team } } = await getEspnClient(fetchImpl).request(`${espnLeagueUrl(league)}/teams/${id}/schedule`, {
+      ttlMs: TEAM_CACHE_TTL_MS,
+      validate(data) {
+        if (String(data.team?.id) !== id) throw new Error("Mismatched team schedule metadata");
+        const groups = data.team.groups;
+        const group = groups?.isConference === false ? groups.parent : groups;
+        if (!/^\d+$/.test(String(group?.id ?? ""))) throw new Error("Current conference metadata unavailable");
+      },
     });
-    if (!response.ok) throw new Error(`Team schedule HTTP ${response.status}`);
-    const { team } = await response.json();
-    if (String(team?.id) !== id) throw new Error("Mismatched team schedule metadata");
     const groups = team.groups;
     // The group response below performs the definitive isConference check;
     // team metadata can omit that flag even when its ID is a conference.
@@ -106,14 +105,15 @@ async function getTeam(id, league, fetchImpl) {
   const previous = cache.get(key);
   if (previous && previous.expiresAt > Date.now()) return previous.team;
   try {
-    const response = await fetchImpl(`${espnLeagueUrl(league)}/teams/${id}`, {
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    const { data: { team } } = await getEspnClient(fetchImpl).request(`${espnLeagueUrl(league)}/teams/${id}`, {
+      ttlMs: ["nfl", "nba"].includes(league) ? PRO_TEAM_CACHE_TTL_MS : TEAM_CACHE_TTL_MS,
+      validate(data) {
+        const team = data.team;
+        if (String(team?.id) !== id || !team.displayName || !team.location || !team.name) {
+          throw new Error("Incomplete or mismatched team metadata");
+        }
+      },
     });
-    if (!response.ok) throw new Error(`Team metadata HTTP ${response.status}`);
-    const { team } = await response.json();
-    if (String(team?.id) !== id || !team.displayName || !team.location || !team.name) {
-      throw new Error("Incomplete or mismatched team metadata");
-    }
     cache.set(key, { team, expiresAt: Date.now() + (["nfl", "nba"].includes(league) ? PRO_TEAM_CACHE_TTL_MS : TEAM_CACHE_TTL_MS) });
     return team;
   } catch {
@@ -178,7 +178,7 @@ export async function enrichScoreboardTeams(scoreboard, { fetchImpl = fetch, met
     ? [...new Set(teams.filter((team) => !team.conferenceName && team.conferenceId).map((team) => team.conferenceId))] : [];
   const conferences = new Map(await Promise.all(conferenceIds.map(async (id) => [id, await getConference(id, league, fetchImpl)])));
   for (const team of teams) team.conferenceName ??= conferences.get(team.conferenceId)?.name ?? null;
-  if (["college-football", "mens-college-basketball"].includes(league)) {
+  if (["college-football", "mens-college-basketball", "womens-college-basketball"].includes(league)) {
     // Some team feeds identify only the subdivision. Resolve actual membership
     // from schedules instead of labelling FBS/Division I as a conference.
     const missingIds = [...new Set(teams.filter((team) => !team.conferenceName).map((team) => team.id))];
@@ -207,33 +207,31 @@ export async function enrichScoreboardTeams(scoreboard, { fetchImpl = fetch, met
   return scoreboard;
 }
 
-export async function getScoreboard({ config = DEFAULT_CONFIG, now = new Date(), fetchImpl = fetch } = {}) {
+export async function getScoreboard({ config = DEFAULT_CONFIG, now = new Date(), fetchImpl = fetch, clock = Date.now, countdownDays = 1 } = {}) {
+  const client = getEspnClient(fetchImpl, clock);
   const { league, teamKey } = config;
   const seasonStartMonth = league === "nba" ? 9
-    : league === "mens-college-basketball" ? 10 : 7;
+    : ["mens-college-basketball", "womens-college-basketball"].includes(league) ? 10 : 7;
   // Basketball season IDs use the year the season ends (e.g. 2026-27 is
   // season=2027), unlike the calendar-year season IDs used by football.
-  const season = league === "nba" || league === "mens-college-basketball"
+  const season = ["nba", "mens-college-basketball", "womens-college-basketball"].includes(league)
     ? now.getUTCFullYear() + (now.getUTCMonth() >= seasonStartMonth ? 1 : 0)
     : now.getUTCFullYear() - (now.getUTCMonth() < 7 ? 1 : 0);
   const url = `${espnLeagueUrl(league)}/teams/${teamKey}/schedule?season=${season}`;
-  const response = await fetchImpl(url, {
-    headers: { "user-agent": "FootballScoreboard/0.3 (personal display)" },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-
-  if (!response.ok) {
-    throw new Error(`ESPN schedule request failed with HTTP ${response.status}`);
-  }
-
-  const payload = await response.json();
-  if (!Array.isArray(payload?.events)) {
-    throw new Error("ESPN schedule response did not include an events list");
-  }
+  const schedule = await client.request(url, { validate(data) {
+    if (!Array.isArray(data.events)) throw new Error("ESPN schedule response did not include an events list");
+    if (!/^\d+$/.test(String(data.team?.id ?? (/^\d+$/.test(teamKey) ? teamKey : "")))) {
+      throw new Error("ESPN schedule did not resolve the configured team's ID");
+    }
+  } });
+  const payload = schedule.data;
 
   const teamId = String(payload.team?.id ?? (/^\d+$/.test(teamKey) ? teamKey : ""));
   if (!/^\d+$/.test(teamId)) throw new Error("ESPN schedule did not resolve the configured team's ID");
-  const scoreboard = selectScoreboard(payload, now, { teamId, league });
+  const scoreboard = selectScoreboard(payload, now, { teamId, league, countdownDays });
+  scoreboard.countdownDays = countdownDays;
+  scoreboard.refreshedAt = schedule.refreshedAt;
+  scoreboard[SOURCE_EXPIRES_AT] = schedule.expiresAt;
   scoreboard.timeZone = config.timeZone;
   const ids = [...new Set([scoreboard.spotlight, scoreboard.nextGame].filter(Boolean)
     .flatMap((game) => [game.selectedTeam.id, game.opponent.id]).concat(teamId))];
@@ -244,12 +242,12 @@ export async function getScoreboard({ config = DEFAULT_CONFIG, now = new Date(),
     const game = scoreboard[key];
     if (!game) return;
     try {
-      const summaryResponse = await fetchImpl(`${espnLeagueUrl(league)}/summary?event=${game.id}`, {
-        headers: { "user-agent": "FootballScoreboard/0.3 (personal display)" },
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      const summary = await client.request(`${espnLeagueUrl(league)}/summary?event=${game.id}`, {
+        validate: (data) => validateSummary(data, game.id),
       });
-      if (!summaryResponse.ok) throw new Error(`Summary HTTP ${summaryResponse.status}`);
-      scoreboard[key] = enrichGame(game, await summaryResponse.json());
+      scoreboard[key] = enrichGame(game, summary.data);
+      scoreboard[SOURCE_EXPIRES_AT] = Math.min(scoreboard[SOURCE_EXPIRES_AT], summary.expiresAt);
+      if (key === "spotlight") scoreboard.refreshedAt = summary.refreshedAt;
     } catch {
       if (key === "spotlight") scoreboard.gamecastUnavailable = true;
       else scoreboard.nextGameDetailsUnavailable = true;

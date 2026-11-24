@@ -176,7 +176,7 @@ test("bad leagues, game IDs and mismatched summaries never load an unrelated gam
   await assert.rejects(browser.watch("nfl", "123"), /Mismatched game/);
 });
 
-for (const league of ["nfl", "college-football", "nba", "mens-college-basketball"]) {
+for (const league of ["nfl", "college-football", "nba", "mens-college-basketball", "womens-college-basketball"]) {
   test(`${league}: a watched game advances its footer schedule on the first fresh final`, async () => {
     let time = Date.parse("2026-11-07T18:00Z");
     const current = event("200", "2026-11-07T17:00Z", [1, 2], "in");
@@ -207,8 +207,9 @@ for (const league of ["nfl", "college-football", "nba", "mens-college-basketball
       entry.competitions[0].competitors[1].team.abbreviation = "AWY";
     }
     const calls = [];
+    let time = Date.parse("2026-11-02T18:00:00Z");
     let scheduleFails = false, summaryFails = false, noNext = false;
-    const browser = createGameBrowser({ fetchImpl: async (url) => {
+    const browser = createGameBrowser({ now: () => time, fetchImpl: async (url) => {
       calls.push(url);
       if (url.includes("/schedule?")) {
         assert.match(url, /teams\/[12]\/schedule\?season=2026$/);
@@ -233,28 +234,34 @@ for (const league of ["nfl", "college-football", "nba", "mens-college-basketball
     assert.equal(calls.filter((url) => url.includes("/schedule?")).length, count,
       "future game predictions must not load or substitute a later game");
     summaryFails = true;
+    time += 70_000;
     const missingOdds = await browser.watch(league, previous.id, { teamKey: `${league}:2` });
     assert.equal(missingOdds.nextGame.id, next.id);
     assert.equal(missingOdds.nextGame.matchupPredictor, undefined);
     assert.equal(missingOdds.nextGameDetailsUnavailable, true);
     scheduleFails = true;
+    time += 70_000;
     const unavailable = await browser.watch(league, latest.id, { teamKey: `${league}:2` });
     assert.equal(unavailable.nextGame, null);
     assert.equal(unavailable.nextGameDetailsUnavailable, true);
     scheduleFails = false;
     noNext = true;
+    time += 70_000;
     const ended = await browser.watch(league, previous.id, { teamKey: "other-league:2" });
     assert.equal(ended.spotlight.selectedTeam.id, "1", "a different league's favorite cannot select the away team");
     assert.equal(ended.nextGame, null);
   });
 }
 
-test("a failed first load retries, and an empty valid slate is not a feed error", async () => {
-  let calls = 0;
-  const browser = createGameBrowser({ fetchImpl: async () => ({ ok: true,
+test("a failed first load retries after backoff, and an empty valid slate is not a feed error", async () => {
+  let calls = 0, time = 0;
+  const browser = createGameBrowser({ now: () => time, fetchImpl: async () => ({ ok: true,
     json: async () => ++calls === 1 ? {} : { events: [] },
   }) });
   await assert.rejects(browser.list("nfl"), /Missing game list/);
+  await assert.rejects(browser.list("nfl"), /Missing game list/);
+  assert.equal(calls, 1, "repeated clients do not hammer an invalid feed during backoff");
+  time = 7_000;
   assert.deepEqual((await browser.list("nfl")).games, []);
   assert.equal(calls, 2);
 });

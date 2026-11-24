@@ -1,4 +1,6 @@
 import { normalizeGame } from "./scoreboard.js";
+import { getEspnClient } from "./espn-client.js";
+import { retryDelay } from "../public/retry-timing.js";
 
 const BASE = "https://site.api.espn.com/apis/site/v2/sports";
 const MINUTE = 60_000;
@@ -27,7 +29,8 @@ export function favoriteRefreshAt(games, now) {
 }
 
 /** Shared, status-only schedules; no summary, metadata, or play-by-play requests. */
-export function createFavoriteSchedules({ fetchImpl = fetch, now = Date.now } = {}) {
+export function createFavoriteSchedules({ fetchImpl = fetch, now = Date.now, random = Math.random } = {}) {
+  const client = getEspnClient(fetchImpl, now);
   const cache = new Map();
   let running = 0;
   const queue = [];
@@ -42,7 +45,7 @@ export function createFavoriteSchedules({ fetchImpl = fetch, now = Date.now } = 
     }
   }
   return async function schedule(key) {
-    const match = /^(nfl|college-football|nba|mens-college-basketball):(\d{1,15}|[a-z]{2,4})$/.exec(key ?? "");
+    const match = /^(nfl|college-football|nba|mens-college-basketball|womens-college-basketball):(\d{1,15}|[a-z]{2,4})$/.exec(key ?? "");
     if (!match || (!["nfl", "nba"].includes(match[1]) && !/^\d+$/.test(match[2]))) throw new Error("Invalid favorite");
     const [, league, team] = match;
     let entry = cache.get(key);
@@ -61,16 +64,18 @@ export function createFavoriteSchedules({ fetchImpl = fetch, now = Date.now } = 
       try {
         // Basketball season IDs use the ending year, unlike football.
         const date = new Date(now());
-        const basketball = league === "nba" || league === "mens-college-basketball";
+        const basketball = ["nba", "mens-college-basketball", "womens-college-basketball"].includes(league);
         const season = basketball
           ? date.getUTCFullYear() + (date.getUTCMonth() >= (league === "nba" ? 9 : 10) ? 1 : 0)
           : date.getUTCFullYear() - (date.getUTCMonth() < 7 ? 1 : 0);
-        const response = await fetchImpl(`${BASE}/${basketball ? "basketball" : "football"}/${league}/teams/${team}/schedule?season=${season}`, {
-          headers: { "user-agent": "FootballScoreboard/0.3 (personal display)" },
-          signal: AbortSignal.timeout(10_000),
+        const resource = await client.request(`${BASE}/${basketball ? "basketball" : "football"}/${league}/teams/${team}/schedule?season=${season}`, {
+          validate(payload) {
+            const id = String(payload.team?.id ?? "");
+            if (!/^\d+$/.test(id) || (/^\d+$/.test(team) && id !== team) || !Array.isArray(payload.events)) throw new Error("Invalid team schedule");
+            if (payload.events.some((event) => !normalizeGame(event, { teamId: id, league }))) throw new Error("Incomplete team schedule");
+          },
         });
-        if (!response.ok) throw new Error(`Team schedule HTTP ${response.status}`);
-        const payload = await response.json();
+        const payload = resource.data;
         const id = String(payload.team?.id ?? "");
         if (!/^\d+$/.test(id) || (/^\d+$/.test(team) && id !== team) || !Array.isArray(payload.events)) {
           throw new Error("Invalid team schedule");
@@ -78,7 +83,7 @@ export function createFavoriteSchedules({ fetchImpl = fetch, now = Date.now } = 
         const games = payload.events.map((event) => normalizeGame(event, { teamId: id, league })).filter(Boolean);
         // Do not silently turn malformed or incomplete events into an empty schedule.
         if (games.length !== payload.events.length) throw new Error("Incomplete team schedule");
-        const refreshedAt = now();
+        const refreshedAt = Date.parse(resource.refreshedAt);
         entry.value = { key, league, teamId: id, season: payload.season?.year ?? season, games,
           refreshedAt: new Date(refreshedAt).toISOString() };
         entry.stale = false;
@@ -86,7 +91,7 @@ export function createFavoriteSchedules({ fetchImpl = fetch, now = Date.now } = 
         entry.nextRefreshAt = favoriteRefreshAt(games, refreshedAt);
       } catch (error) {
         entry.failures = Math.min((entry.failures ?? 0) + 1, 6);
-        entry.nextRefreshAt = now() + Math.min(15 * MINUTE, MINUTE * 2 ** (entry.failures - 1));
+        entry.nextRefreshAt = Math.max(Number(error.retryAt) || 0, now() + retryDelay(entry.failures, random));
         entry.stale = true;
         if (!entry.value) entry.value = { key, league, games: null, refreshedAt: null };
       }

@@ -56,11 +56,11 @@ function normalizeGame(event, { teamId = "8", league = "college-football" } = {}
   return {
     id: String(event.id ?? ""),
     league,
-    ...(league === "nba" || league === "mens-college-basketball" ? { sport: "basketball" } : {}),
+    ...(["nba", "mens-college-basketball", "womens-college-basketball"].includes(league) ? { sport: "basketball" } : {}),
     kickoffAt: event.date ?? null,
     timeTbd: event.timeValid === false || /TBD/i.test(statusType.detail ?? ""),
     neutralSite: competition.neutralSite ?? false,
-    name: event.name ?? (league === "nba" || league === "mens-college-basketball" ? "Basketball" : "Football"),
+    name: event.name ?? (["nba", "mens-college-basketball", "womens-college-basketball"].includes(league) ? "Basketball" : "Football"),
     state,
     status: statusType.detail ?? statusType.shortDetail ?? statusType.description ?? "Status unavailable",
     clock: status.displayClock ?? null,
@@ -79,12 +79,12 @@ function byKickoffAscending(a, b) {
 
 /**
  * Convert the provider payload into the small model the display needs.
- * The spotlight is live/interrupted first, then the next game's final 24-hour
+ * The spotlight is live/interrupted first, then the next game's configured
  * countdown, then the latest final, then the next scheduled game.
  * Selection uses the provider's status instead of the
  * device clock so a delayed feed does not mistake an in-progress game.
  */
-export function selectScoreboard(payload, now = new Date(), { teamId = "8", league = "college-football" } = {}) {
+export function selectScoreboard(payload, now = new Date(), { teamId = "8", league = "college-football", countdownDays = 1 } = {}) {
   const games = (payload?.events ?? [])
     .map((event) => normalizeGame(event, { teamId, league }))
     .filter(Boolean)
@@ -100,14 +100,14 @@ export function selectScoreboard(payload, now = new Date(), { teamId = "8", leag
   const interruptedGame = games.filter((game) => game.state === "unknown" && /delay|suspend/i.test(game.status)
     && Date.parse(game.kickoffAt) <= now.getTime() + PREGAME_WINDOW_MS
     && (!latestFinal || byKickoffAscending(game, latestFinal) > 0)).at(-1) ?? null;
-  const countdownGame = kickoffCountdown(nextGame, now) !== null ? nextGame : null;
+  const countdownGame = kickoffCountdown(nextGame, now, countdownDays) !== null ? nextGame : null;
   const spotlight = liveGame ?? interruptedGame ?? countdownGame ?? latestFinal ?? nextGame;
 
   return {
     team: {
       id: teamId,
       name: payload?.team?.displayName ?? spotlight?.selectedTeam.name
-        ?? (league === "nba" || league === "mens-college-basketball" ? "Basketball" : "Football"),
+        ?? (["nba", "mens-college-basketball", "womens-college-basketball"].includes(league) ? "Basketball" : "Football"),
       abbreviation: payload?.team?.abbreviation ?? spotlight?.selectedTeam.abbreviation ?? "",
       ...teamBrand({ ...payload?.team, id: teamId }, league),
       record: payload?.team?.recordSummary ?? null,

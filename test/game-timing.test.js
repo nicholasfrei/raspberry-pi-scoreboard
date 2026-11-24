@@ -109,7 +109,7 @@ test("polling is start-to-start, shares manual refreshes, retries failures, and 
   assert.equal(cleared, 42);
 });
 
-test("server bypasses cached results during rapid polling and preserves stale data on errors", async () => {
+test("server respects a short live freshness window and preserves stale data on errors", async () => {
   let now = kickoff - 330_000;
   let calls = 0;
   let fail = false;
@@ -154,6 +154,7 @@ test("a rejected refresh schedules a retry and stopping an in-flight request pre
   let fail = true;
   const loop = createRefreshLoop({
     now: () => kickoff,
+    random: () => 0,
     getPayload: () => payload({ ...game, state: "live" }),
     setTimer: (_, value) => { delay = value; }, clearTimer: () => {},
     refresh: async () => {
@@ -162,7 +163,7 @@ test("a rejected refresh schedules a retry and stopping an in-flight request pre
     },
   });
   await assert.rejects(loop.start(), /Network unavailable/);
-  assert.equal(delay, 10_000);
+  assert.equal(delay, 5_000);
   fail = false;
   delay = undefined;
   const pending = loop.refreshNow();
@@ -171,4 +172,74 @@ test("a rejected refresh schedules a retry and stopping an in-flight request pre
   finish();
   await pending;
   assert.equal(delay, undefined);
+});
+
+test("startup and stale HTTP-200 failures retry promptly with capped backoff, then restore normal cadence", async () => {
+  let now = 0, delay, ok = false;
+  const loop = createRefreshLoop({ now: () => now, random: () => 0, getPayload: () => null,
+    setTimer: (_fn, value) => { delay = value; }, clearTimer() {},
+    refresh: async () => ({ ok, stale: !ok }),
+  });
+  for (const expected of [5_000, 10_000, 20_000, 40_000, 60_000, 60_000]) {
+    await loop.start();
+    assert.equal(delay, expected);
+    now += delay;
+  }
+  ok = true;
+  await loop.refreshNow();
+  assert.equal(delay, 300_000);
+  ok = false;
+  await loop.refreshNow();
+  assert.equal(delay, 5_000, "recovery clears the failure count");
+  loop.stop();
+});
+
+test("slow healthy refreshes get a recovery pause, never an immediate catch-up loop", async () => {
+  let now = 0, delay;
+  const loop = createRefreshLoop({ now: () => now, getPayload: () => payload({ state: "live" }),
+    setTimer: (_fn, value) => { delay = value; }, clearTimer() {},
+    refresh: async () => { now += 12_000; return { ok: true }; },
+  });
+  await loop.start();
+  assert.equal(delay, 1_000);
+  loop.stop();
+});
+
+test("client recovery respects server retry deadlines while bounding clock skew and jitter", async () => {
+  let delay, retryAt = 40_000;
+  const loop = createRefreshLoop({ now: () => 0, random: () => 1, getPayload: () => null,
+    setTimer: (_fn, value) => { delay = value; }, clearTimer() {}, refresh: async () => ({ ok: false, retryAt }),
+  });
+  await loop.start();
+  assert.equal(delay, 40_000);
+  retryAt = 3_600_000;
+  await loop.refreshNow();
+  assert.equal(delay, 60_000);
+  loop.stop();
+});
+
+test("live server results expire ahead of the ten-second poll and cooldown retains the original stale timestamp", async () => {
+  let now = 0, calls = 0, offline = false;
+  const load = createScoreboardCache(async () => {
+    calls++;
+    if (offline) throw new Error("offline");
+    return payload({ state: "live" });
+  }, { now: () => now, random: () => 0 });
+  const first = await load();
+  now = 8_999;
+  assert.equal((await load()).refreshedAt, first.refreshedAt);
+  assert.equal(calls, 1);
+  now = 10_000;
+  await load();
+  assert.equal(calls, 2);
+  now = 20_000;
+  offline = true;
+  const stale = await load();
+  assert.equal(stale.retryAt, 25_000);
+  assert.equal(stale.refreshedAt, new Date(10_000).toISOString());
+  await load();
+  assert.equal(calls, 3, "manual refreshes share server cooldown");
+  now = 25_000;
+  offline = false;
+  assert.equal((await load()).stale, false);
 });

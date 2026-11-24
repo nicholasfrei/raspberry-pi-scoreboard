@@ -8,6 +8,7 @@ import { createFavoriteHold, createWatchedGameHold, FAVORITE_HOLD_KEY, selectFav
 import { favoriteGameStatuses, statusFromFavoriteSchedule, favoriteTeam, belongsTo, isInterruptedGame } from "../public/favorite-status.js";
 import { selectedFavorite } from "../public/team-picker.js";
 import { bindThemeLogo, uiLogoCandidates } from "../public/team-logos.js";
+import { COUNTDOWN_CHANGE_EVENT, getCountdownDays } from "../public/countdown-settings.js";
 
 const gamesSource = (await readFile(new URL("../public/games.js", import.meta.url), "utf8"))
   .replace(/^import .*;\n/gm, "");
@@ -48,7 +49,7 @@ function environment() {
       return nodes.get(selector);
     },
   };
-  return { document, window: { setInterval() {} } };
+  return { document, window: { listeners: {}, setInterval() {}, addEventListener(name, listener) { this.listeners[name] = listener; } } };
 }
 
 function clockHarness() {
@@ -110,7 +111,7 @@ async function dashboard(href, clock, remembered) {
     createFavoriteHold: (options) => createFavoriteHold({ ...options, ...timerOptions }),
     createWatchedGameHold: (options) => createWatchedGameHold({ ...options, ...timerOptions }),
     FAVORITE_HOLD_KEY, WATCHED_GAME_HOLD_KEY, watchedGameReturnUrl, selectFavoriteKey,
-    favoriteGameStatuses, statusFromFavoriteSchedule,
+    favoriteGameStatuses, statusFromFavoriteSchedule, COUNTDOWN_CHANGE_EVENT, getCountdownDays,
     favoriteTeams: [], favoriteStatuses: {}, favoriteStatusTimes: {}, favoriteSchedulesByKey: {},
     favoriteStatusDeadlines: {}, favoriteRosterVersion: 0, favoriteStatusesReady: false,
     favoriteStatusRunningVersion: null, favoriteStatusTimer: null, favoriteNavigationPending: false, lastPayload: null,
@@ -142,10 +143,21 @@ async function dashboard(href, clock, remembered) {
   };
   const app = await runInNewContext(`${controller}\n(async () => {\n${startup}\nreturn { refresh: refreshScoreboard };\n})()`, context);
   await settle();
-  return { navigations, requests, location,
+  return { navigations, requests, location, online: () => env.window.listeners.online(),
     async feed(spotlight, stale = false) { payload = spotlight ? { spotlight, stale } : null; await app.refresh(); return feedState; },
   };
 }
+
+test("restoring connectivity immediately retries the scoreboard and favorite schedules", async () => {
+  const clock = clockHarness();
+  const page = await dashboard(`${origin}/?league=nfl&game=123`, clock, { key: "nfl:10" });
+  const before = page.requests.length;
+  page.online();
+  await settle();
+  assert.ok(page.requests.slice(before).some((url) => url.startsWith("/api/game?")));
+  assert.ok(page.requests.slice(before).some((url) => url.startsWith("/api/favorite-games?")));
+  clock.unload();
+});
 
 async function assertFavoriteReturn(page, clock, remembered) {
   assert.equal(page.navigations.length, 1);
@@ -165,7 +177,7 @@ async function assertFavoriteReturn(page, clock, remembered) {
   clock.unload();
 }
 
-for (const league of ["nfl", "college-football", "nba", "mens-college-basketball"]) {
+for (const league of ["nfl", "college-football", "nba", "mens-college-basketball", "womens-college-basketball"]) {
   test(`${league}: upcoming row opens the exact game with a new preview hold`, async () => {
     for (const activation of ["click", "auxclick"]) {
       const clock = clockHarness(), remembered = { key: "nfl:10" };

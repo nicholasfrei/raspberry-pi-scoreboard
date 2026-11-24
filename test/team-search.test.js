@@ -52,15 +52,17 @@ test("team picker exposes football and basketball search tabs and hides the sear
   assert.match(html, /data-league="fcs" aria-pressed="false">NCAAF · FCS/);
   assert.match(html, /data-league="nba" aria-pressed="false">NBA/);
   assert.match(html, /data-league="ncaam" aria-pressed="false">NCAAM · FBS/);
+  assert.match(html, /data-league="ncaaw" aria-pressed="false">NCAAW · FBS/);
   assert.match(html, /<label class="team-search-label"[^>]*hidden>/);
   assert.match(html, /<input id="team-search-input"[^>]*hidden/);
   assert.doesNotMatch(html, /<select id="team-search-league"/);
   const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
   assert.match(css, /\.team-search-label\[hidden\], \.team-search input\[hidden\]\s*\{ display: none; \}/);
   assert.match(css, /\.team-search-leagues\s*\{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/);
-  assert.deepEqual(Object.keys(teamSearchTabs), ["nfl", "fbs", "fcs", "nba", "ncaam"]);
+  assert.deepEqual(Object.keys(teamSearchTabs), ["nfl", "fbs", "fcs", "nba", "ncaam", "ncaaw"]);
   assert.deepEqual(teamSearchTabs.nba, { label: "NBA", query: "league=nba" });
   assert.deepEqual(teamSearchTabs.ncaam, { label: "NCAAM · FBS", query: "league=mens-college-basketball&division=fbs" });
+  assert.deepEqual(teamSearchTabs.ncaaw, { label: "NCAAW · FBS", query: "league=womens-college-basketball&division=fbs" });
 });
 
 const refs = (...ids) => ({ count: ids.length, items: ids.map((id) => ({ $ref: `http://sports.core.api.espn.com/v2/sports/football/leagues/college-football/seasons/2026/teams/${id}?lang=en` })) });

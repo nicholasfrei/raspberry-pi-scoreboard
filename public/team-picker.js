@@ -11,6 +11,7 @@ function favoriteLeague(key) {
     "college-football": "NCAAF",
     nba: "NBA",
     "mens-college-basketball": "NCAAM",
+    "womens-college-basketball": "NCAAW",
   })[String(key).split(":", 1)[0]] ?? "";
 }
 
@@ -201,7 +202,7 @@ export function bindFavoriteHold(link, onHold, { setTimer = setTimeout, clearTim
 export function restoreFavorites(saved, catalog) {
   try {
     const teams = JSON.parse(saved);
-    if (Array.isArray(teams) && teams.every((team) => team && /^(nfl|college-football|nba|mens-college-basketball):[a-z0-9]+$/.test(team.key)
+    if (Array.isArray(teams) && teams.every((team) => team && /^(nfl|college-football|nba|mens-college-basketball|womens-college-basketball):[a-z0-9]+$/.test(team.key)
       && typeof team.name === "string" && typeof team.mascot === "string"
       && (!team.logo || /^https:\/\//.test(team.logo)))) {
       const metadata = new Map(catalog.teams.map((team) => [team.key, team]));
@@ -255,6 +256,7 @@ export const teamSearchTabs = {
   fcs: { label: "NCAAF · FCS", query: "league=college-football&division=fcs" },
   nba: { label: "NBA", query: "league=nba" },
   ncaam: { label: "NCAAM · FBS", query: "league=mens-college-basketball&division=fbs" },
+  ncaaw: { label: "NCAAW · FBS", query: "league=womens-college-basketball&division=fbs" },
 };
 
 export async function startTeamPicker({ temporary = false, onFavoritesChange = () => {} } = {}) {
@@ -296,7 +298,8 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
     };
     let activeLeague = activeKey?.startsWith("college-football:") ? "fbs"
       : activeKey?.startsWith("nba:") ? "nba"
-        : activeKey?.startsWith("mens-college-basketball:") ? "ncaam" : "nfl";
+        : activeKey?.startsWith("mens-college-basketball:") ? "ncaam"
+          : activeKey?.startsWith("womens-college-basketball:") ? "ncaaw" : "nfl";
     const directories = new Map();
     const pending = new Map();
     const setEditing = (value) => {

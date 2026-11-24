@@ -6,7 +6,7 @@
 
 Football Scoreboard uses ESPN's publicly reachable, **unofficial** JSON endpoints
 for NFL and NCAA football schedules, team metadata, game summaries, and matchup
-details. The backend also normalizes NBA and men's college basketball schedules,
+details. The backend also normalizes NBA and men's or women's college basketball schedules,
 team metadata, summaries, play-by-play, and leaders for explicitly configured
 favorites.
 No API key is required. Endpoint paths follow this pattern:
@@ -28,15 +28,18 @@ provider freshness or access guarantee.
 Basketball uses the corresponding first-party paths:
 
 ```text
-https://site.api.espn.com/apis/site/v2/sports/basketball/{nba|mens-college-basketball}/teams/{teamId}
-https://site.api.espn.com/apis/site/v2/sports/basketball/{nba|mens-college-basketball}/teams/{teamId}/schedule
-https://site.api.espn.com/apis/site/v2/sports/basketball/{nba|mens-college-basketball}/summary?event={eventId}
+https://site.api.espn.com/apis/site/v2/sports/basketball/{nba|mens-college-basketball|womens-college-basketball}/teams/{teamId}
+https://site.api.espn.com/apis/site/v2/sports/basketball/{nba|mens-college-basketball|womens-college-basketball}/teams/{teamId}/schedule
+https://site.api.espn.com/apis/site/v2/sports/basketball/{nba|mens-college-basketball|womens-college-basketball}/summary?event={eventId}
 ```
 
 Basketball summaries use a flat `plays` array (rather than football's drives)
 and report points, assists, and rebounds leaders. The adapter orders events by
 period and sequence, preserves score snapshots and participant IDs, and does
-not infer football-style possessions or court coordinates.
+not infer football-style possessions. Shot metadata preserves valid provider
+coordinates and explicit `foot`/`feet` distances separately. The browser prefers
+the coordinates, with labeled distance-based randomized locations for unlocated
+college field goals; it never writes those estimates back as provider coordinates.
 
 ### FBS yard-line aliases
 
@@ -74,6 +77,33 @@ requires written consent for custom clients. It is not integrated into this app.
 
 
 ## Reproducible ESPN evidence
+
+### College shot-location audit (November 24, 2026)
+
+Searching the saved college play descriptions for `foot`/`feet` found **4,214**
+distance-bearing NCAAM attempts across 50 games and **717** NCAAW attempts across
+10 games. All observed descriptions use the hyphenated `N-foot` spelling; the
+parser also accepts `N foot`, `N feet` and decimal distances. Examples include
+NCAAM `401906770120749284`, “Jamie Phillips Jr. misses 24-foot three point jumper,”
+and NCAAW `401825312118320892`, “Chazadi Wright makes 24-foot three point jumper
+(Hannah Stuelke assists).”
+
+Every **6,028 NCAAM** and **1,210 NCAAW** field-goal attempt in this saved sample
+already has valid coordinates. This establishes support in both college feeds,
+not a guarantee for every game or live snapshot. The offline regression
+`test/college-basketball-shots.test.js` checks all of them, then removes coordinates
+to verify the fallback against each explicitly reported distance. Attempts with
+neither coordinates nor distance remain unavailable; free throws are not estimated.
+
+### NCAAW FBS validation (November 24, 2026)
+
+Ten completed women's summaries were retrieved and appended to the shared catalog:
+**4,664 plays**, including Michigan–Michigan State overtime. Both competitors in
+each game were confirmed against ESPN's season-specific FBS directory. NCAAW uses
+the same normalization as NCAAM, with four ten-minute quarters, halftime after Q2,
+and overtime beginning at period 5 instead of period 3. See the
+[ten-game validation report](ncaaw-validation.md) for IDs, results and checks.
+The ordinary regression tests use these saved responses without network access.
 
 ### Bundled basketball regression catalog (November 6, 2026)
 

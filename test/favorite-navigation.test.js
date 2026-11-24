@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { selectFavoriteKey, watchedGameReturnUrl } from "../public/favorite-scheduler.js";
 import { favoriteGameStatuses, statusFromFavoriteSchedule } from "../public/favorite-status.js";
+import { getCountdownDays } from "../public/countdown-settings.js";
 
 const source = await readFile(new URL("../public/app.js", import.meta.url), "utf8");
 const selectionCode = source.slice(source.indexOf("let refreshing = false;"), source.indexOf("async function refreshScoreboard()"));
@@ -23,7 +24,7 @@ function page(url, schedules) {
   const context = {
     URL, URLSearchParams, Date: class extends Date { static now() { return now; } }, AbortSignal,
     location, history: { replaceState(_state, _title, href) { location.href = href; location.search = new URL(href).search; } },
-    favoriteGameStatuses, statusFromFavoriteSchedule, selectFavoriteKey,
+    favoriteGameStatuses, statusFromFavoriteSchedule, selectFavoriteKey, getCountdownDays,
     favoriteTeams: teams, favoriteStatuses: {}, favoriteStatusTimes: {}, favoriteSchedulesByKey: {},
     favoriteStatusDeadlines: {}, favoriteRosterVersion: 0, favoriteStatusesReady: false,
     favoriteStatusRunningVersion: null, favoriteStatusTimer: null, favoriteNavigationPending: false, lastPayload: null,

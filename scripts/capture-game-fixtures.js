@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
-const basketballLeagues = ["nba", "mens-college-basketball"];
+const basketballLeagues = ["nba", "mens-college-basketball", "womens-college-basketball"];
 
 export function fixtureMetadata(summary, league, id) {
   const basketball = basketballLeagues.includes(league);
@@ -59,14 +59,14 @@ async function main() {
   const existing = JSON.parse(await readFile(new URL("manifest.json", root), "utf8"));
   const args = process.argv.slice(2);
   const refresh = args.length === 1 && args[0] === "--refresh-all";
-  if (!args.length) throw new Error("Specify nfl:ID, college-football:ID, nba:ID or mens-college-basketball:ID (or --refresh-all)");
+  if (!args.length) throw new Error("Specify nfl:ID, college-football:ID, nba:ID, mens-college-basketball:ID or womens-college-basketball:ID (or --refresh-all)");
   const requested = refresh ? existing.map(({ league, id }) => `${league}:${id}`) : args;
   const seen = new Set();
   const pending = [];
 
   // Check the entire request before any network access or writes.
   for (const value of requested) {
-    const match = /^(nfl|college-football|nba|mens-college-basketball):(\d+)$/.exec(value);
+    const match = /^(nfl|college-football|nba|mens-college-basketball|womens-college-basketball):(\d+)$/.exec(value);
     if (!match) throw new Error(`Invalid fixture: ${value}`);
     const [, league, id] = match;
     if (seen.has(value) || (!refresh && existing.some((entry) => entry.league === league && entry.id === id))) {

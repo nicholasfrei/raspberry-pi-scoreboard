@@ -18,7 +18,7 @@ function fixture(preview = null) {
     if (!nodes.has(selector)) nodes.set(selector, {
       hidden: false, dataset: {}, style: { setProperty(name, value) { this[name] = value; } },
       classList: { add() {}, remove() {} }, setAttribute() {}, removeAttribute() {},
-      querySelector: node, replaceChildren() {},
+      querySelector: node, replaceChildren() {}, addEventListener() {},
     });
     return nodes.get(selector);
   }

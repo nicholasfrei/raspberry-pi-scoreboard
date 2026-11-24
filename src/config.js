@@ -9,8 +9,8 @@ function parseTeamConfig(value) {
       || url.username || url.password || url.port) {
     throw new Error("teamUrl must be an https://www.espn.com/ team URL.");
   }
-  const match = /^\/(college-football|nfl|nba|mens-college-basketball)\/team\/_\/(id|name)\/([^/]+)(?:\/[^/]+)?\/?$/.exec(url.pathname);
-  if (!match) throw new Error("Use an ESPN team page for NFL, NCAAF, NBA or men's college basketball, not a game or schedule URL.");
+  const match = /^\/(college-football|nfl|nba|mens-college-basketball|womens-college-basketball)\/team\/_\/(id|name)\/([^/]+)(?:\/[^/]+)?\/?$/.exec(url.pathname);
+  if (!match) throw new Error("Use an ESPN team page for NFL, NCAAF, NBA, NCAAM or NCAAW, not a game or schedule URL.");
   const [, league, kind, key] = match;
   const abbreviationLeague = league === "nfl" || league === "nba";
   if ((kind === "id" && !/^\d+$/.test(key))

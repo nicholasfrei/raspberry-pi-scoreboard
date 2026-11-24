@@ -331,6 +331,7 @@ test("basketball favorites stay opt-in while the picker exposes NBA and NCAAM se
     '<button type="button" data-league="fcs"',
     '<button type="button" data-league="nba"',
     '<button type="button" data-league="ncaam"',
+    '<button type="button" data-league="ncaaw"',
   ]);
 });
 

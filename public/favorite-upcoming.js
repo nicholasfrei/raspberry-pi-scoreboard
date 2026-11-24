@@ -2,7 +2,7 @@ import { favoriteTeam, belongsTo, isInterruptedGame } from "./favorite-status.js
 import { WATCHED_GAME_HOLD_KEY, WATCHED_GAME_PREVIEW_MS } from "./favorite-scheduler.js";
 import { bindThemeLogo, uiLogoCandidates } from "./team-logos.js";
 
-const LEAGUES = { nfl: "NFL", "college-football": "NCAAF", nba: "NBA", "mens-college-basketball": "NCAAM" };
+const LEAGUES = { nfl: "NFL", "college-football": "NCAAF", nba: "NBA", "mens-college-basketball": "NCAAM", "womens-college-basketball": "NCAAW" };
 
 function startTime(game) {
   const value = game?.kickoffAt;

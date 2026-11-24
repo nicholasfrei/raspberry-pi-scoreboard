@@ -165,6 +165,12 @@ Frappé, Macchiato, or Mocha. Themes apply immediately throughout the interface
 and are saved in the browser profile across navigation, reloads, and Pi restarts.
 Team colors and field/court artwork keep their original branding.
 
+Under **Heads-up countdown** in the same Settings dialog, choose **1, 3, 5, or
+7 days** before a game. The default is **1 day (24 hours)**. This controls when
+the next matchup replaces the last final with a countdown and when upcoming
+favorites enter the automatic cycle. Like the theme, it applies immediately and
+is saved in this device's browser profile.
+
 ### On-screen keyboard setup (Wi-Fi passwords and text entry)
 
 The team search field is currently hidden; choose a league or division and

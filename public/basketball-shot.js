@@ -1,4 +1,4 @@
-import { basketballShotPosition } from "./basketball-shot-chart.js";
+import { basketballShotLocation } from "./basketball-shot-chart.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const FLIGHT_END = 0.72;
@@ -15,8 +15,9 @@ export function basketballShotGeometry(play, game) {
   const home = game.homeAway === "home" ? game.selectedTeam : game.opponent;
   const away = game.homeAway === "home" ? game.opponent : game.selectedTeam;
   const side = play.teamId === away?.id ? "away" : play.teamId === home?.id ? "home" : null;
-  const start = basketballShotPosition(play.shot.coordinate, side);
-  if (!start) return null;
+  const location = basketballShotLocation(play, game, side);
+  if (!location) return null;
+  const start = { x: location.x, y: location.y };
   const { rim, rimWidth, direction } = BASKETBALL_GOALS[side];
   return { side, start, rim, rimWidth, direction, dropY: rim.y + 16,
     control: { x: (start.x + rim.x) / 2,
@@ -74,7 +75,8 @@ export function createBasketballGoal({ svg, geometry }) {
 
 /**
  * Create a court-scoped made-basket animation. Coordinates are in the supplied
- * SVG parent's user units; basketballShotGeometry maps reported shot locations.
+ * SVG parent's user units; basketballShotGeometry shares the chart's reported
+ * locations and distance-based college estimates.
  * The caller supplies all geometry: { start: {x,y}, control: {x,y},
  * rim: {x,y}, dropY, rimWidth, ballRadius }. `control` is a quadratic Bezier
  * control point; `dropY` is the ball centre below the rim. Keep the entire

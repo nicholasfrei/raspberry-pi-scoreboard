@@ -158,6 +158,7 @@ test("court markings follow the selected league including a changed game", () =>
   assert.match(app, /document\.querySelector\("\.basketball-court"\)\.dataset\.league = game\.league/);
   assert.match(css, /\.basketball-court \{ --court-nba-display: inline; --court-college-display: none; \}/);
   assert.match(css, /\.basketball-court\[data-league="mens-college-basketball"\] \{ --court-nba-display: none; --court-college-display: inline; \}/);
+  assert.match(css, /\.basketball-court\[data-league="womens-college-basketball"\] \{ --court-nba-display: none; --court-college-display: inline; \}/);
   assert.match(css, /\.court-nba-lines \{ display: var\(--court-nba-display\); \}/);
   assert.match(css, /\.court-college-lines \{ display: var\(--court-college-display\); \}/);
 });

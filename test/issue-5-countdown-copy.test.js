@@ -13,6 +13,7 @@ const leagues = [
   ["college-football", "football"],
   ["nba", "basketball"],
   ["mens-college-basketball", "basketball"],
+  ["womens-college-basketball", "basketball"],
 ];
 
 function markerView() {

@@ -6,6 +6,7 @@ import { possessionBranding } from "./possession-branding.js";
 import { scoringPlayColor } from "./scoring-style.js";
 import { teamRecordLabel } from "./team-record.js";
 import { kickoffCountdown, halftimeCountdown, createRefreshLoop } from "./game-timing.js";
+import { COUNTDOWN_CHANGE_EVENT, getCountdownDays } from "./countdown-settings.js";
 import { ballPositionFallback, createBallPositionTracker } from "./ball-position.js";
 import { DISPLAY_WIDTH, DISPLAY_HEIGHT, displayScale } from "./display-size.js";
 import { leaderCardTeams, showGameLeaders } from "./leader-layout.js";
@@ -222,6 +223,10 @@ function hideHighlight() {
   }
 }
 
+// Click bubbles from the artwork, text, or the keyboard-accessible dismiss button.
+// Keep the highlight tracker's seen IDs intact so the next poll cannot replay it.
+document.querySelector("#highlight").addEventListener("click", hideHighlight);
+
 function showHighlight(event, game, demo = false, duration = highlightDuration(event.kind)) {
   hideHighlight();
   const team = [game.selectedTeam, game.opponent].find((team) => team.id === event.teamId);
@@ -398,7 +403,7 @@ function setTeamLogo(container, team) {
 
 function updateBrand(payload) {
   const team = payload.team;
-  const basketball = payload.league === "nba" || payload.league === "mens-college-basketball";
+  const basketball = ["nba", "mens-college-basketball", "womens-college-basketball"].includes(payload.league);
   timeZone = payload.timeZone ?? "America/Chicago";
   selectedTeamId = team.id;
   document.title = `${team.name} ${basketball ? "Basketball" : "Football"} Scoreboard`;
@@ -776,7 +781,7 @@ function renderTeam(side, team, league) {
   document.querySelector(`#${side}-team`).dataset.teamId = team.id;
   document.querySelector(`#${side}-team`).classList.toggle("is-selected", team.id === selectedTeamId);
   const name = document.querySelector(`#${side}-name`);
-  const basketball = league === "nba" || league === "mens-college-basketball";
+  const basketball = ["nba", "mens-college-basketball", "womens-college-basketball"].includes(league);
   name.textContent = league === "nfl" || basketball ? team.name ?? rankedName(team) : rankedName(team);
   name.title = team.rank ? team.rankSource ?? "ESPN event ranking" : "";
   const record = document.querySelector(`#${side}-record`);
@@ -1098,6 +1103,7 @@ function maybeAutoSelectFavorite() {
     gamesByFavorite: favoriteStatuses,
     now: Date.now(),
     currentKey: activeTeamKey,
+    countdownDays: getCountdownDays(),
   });
   if (!nextKey || nextKey === activeTeamKey) return;
   const url = new URL(location.href);
@@ -1185,13 +1191,13 @@ async function refreshScoreboard() {
   refreshing = true;
   elements.refreshButton.classList.add("is-spinning");
   try {
-    const query = activeTeamKey ? `?team=${encodeURIComponent(activeTeamKey)}` : "";
+    const query = `?countdownDays=${getCountdownDays()}${activeTeamKey ? `&team=${encodeURIComponent(activeTeamKey)}` : ""}`;
     const endpoint = watchedGame
       ? `/api/game?league=${encodeURIComponent(watchedGame.league ?? "")}&id=${encodeURIComponent(watchedGame.id)}&team=${encodeURIComponent(watchParams.get("team") ?? activeTeamKey ?? "")}`
       : `/api/scoreboard${query}`;
     const response = await fetch(endpoint, { cache: "no-store", signal: AbortSignal.timeout(35_000) });
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error ?? "Score feed request failed");
+    if (!response.ok) throw Object.assign(new Error(payload.error ?? "Score feed request failed"), { retryAt: payload.retryAt });
 
     lastPayload = payload;
     if (watchedGame) {
@@ -1217,7 +1223,8 @@ async function refreshScoreboard() {
       elements.gameStatusText.textContent = "FEED DELAYED";
       elements.gameStatus.classList.remove("is-live");
     }
-  } catch {
+    return { ok: !payload.stale, retryAt: payload.retryAt };
+  } catch (error) {
     document.querySelector(".field-wrap").classList.add("is-feed-delayed");
     ballPositionTracker.reset();
     ballPlacement.reset();
@@ -1233,6 +1240,7 @@ async function refreshScoreboard() {
     document.querySelector("#first-down-marker").setAttribute("visibility", "hidden");
     updatePossession(null);
     document.querySelector("#ball-detail").textContent = lastGameState === "final" ? "FINAL" : "Offline · last known score and plays";
+    return { ok: false, retryAt: error.retryAt };
   } finally {
     elements.panel.setAttribute("aria-busy", "false");
     elements.refreshButton.classList.remove("is-spinning");
@@ -1353,7 +1361,7 @@ async function startDriveDemo(basketball = false) {
     loadGame();
   });
   const requested = new URLSearchParams(location.search).get("game");
-  gameSelect.value = basketball ? requested === "ncaam" ? "ncaam" : "nba" : requested === "college" ? "college" : "nfl";
+  gameSelect.value = basketball ? ["ncaam", "ncaaw"].includes(requested) ? requested : "nba" : requested === "college" ? "college" : "nfl";
   loadGame();
 }
 
@@ -1501,17 +1509,30 @@ if (demo === "drive") {
   }
   const browse = document.querySelector("#browse-games");
   const activeLeague = watchedGame?.league ?? activeTeamKey?.split(":")[0];
-  browse.href = `/games?league=${["nba", "mens-college-basketball"].includes(activeLeague)
+  browse.href = `/games?league=${["nba", "mens-college-basketball", "womens-college-basketball"].includes(activeLeague)
     ? activeLeague : activeLeague === "nfl" ? "nfl" : "college-football"}`;
   void refreshFavoriteStatuses();
   const polling = createRefreshLoop({
     refresh: refreshScoreboard,
-    getPayload: () => lastPayload && { ...lastPayload, favoriteGames: Object.values(favoriteStatuses).filter(Boolean) },
+    getPayload: () => lastPayload && { ...lastPayload, countdownDays: getCountdownDays(), favoriteGames: Object.values(favoriteStatuses).filter(Boolean) },
   });
   elements.refreshButton.addEventListener("click", polling.refreshNow);
+  window.addEventListener(COUNTDOWN_CHANGE_EVENT, () => {
+    updateCountdown();
+    maybeAutoSelectFavorite();
+    void polling.refreshNow().then((outcome) => {
+      // A setting may change while a request for the old window is in flight.
+      if (outcome?.ok && !watchedGame && lastPayload?.countdownDays !== getCountdownDays()) polling.refreshNow();
+    });
+  });
   polling.start();
   window.setInterval(updateCountdown, 1000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) { updateCountdown(); polling.refreshNow(); void refreshFavoriteStatuses(); }
+  });
+  window.addEventListener("online", () => {
+    polling.refreshNow();
+    favoriteStatusDeadlines = {};
+    void refreshFavoriteStatuses();
   });
 }

@@ -28,7 +28,7 @@
         <section id="demo-controls" class="demo-controls" aria-label="Game replay controls" hidden>
           <div><strong>FULL GAME REPLAY · RECORDED ESPN PLAYS</strong><p id="demo-step" aria-live="polite">Loading replay…</p></div>
           <div class="demo-buttons">
-            <label>Game <select id="demo-game" aria-label="Replay game"><option value="nfl" data-sport="football">NFL · Cowboys vs Eagles</option><option value="college" data-sport="football">NCAAF · Texas vs Ole Miss</option><option value="nba" data-sport="basketball">NBA · Lakers at Timberwolves</option><option value="ncaam" data-sport="basketball">NCAAM · Chicago State at Texas</option></select></label>
+            <label>Game <select id="demo-game" aria-label="Replay game"><option value="nfl" data-sport="football">NFL · Cowboys vs Eagles</option><option value="college" data-sport="football">NCAAF · Texas vs Ole Miss</option><option value="nba" data-sport="basketball">NBA · Lakers at Timberwolves</option><option value="ncaam" data-sport="basketball">NCAAM · Chicago State at Texas</option><option value="ncaaw" data-sport="basketball">NCAAW · Oklahoma at Texas</option></select></label>
             <button id="demo-toggle" type="button">Play</button>
             <button id="demo-previous" type="button">Last play</button>
             <button id="demo-next" type="button">Next play</button>
@@ -50,6 +50,7 @@
 
         <section class="score-panel" aria-live="polite" aria-busy="true">
           <div id="highlight" class="highlight" role="status" hidden>
+            <button id="highlight-dismiss" class="scores-link highlight-dismiss" type="button" aria-label="Dismiss celebration and return to scoreboard">Dismiss</button>
             <span id="highlight-context" class="highlight-context">BIG PLAY</span>
             <div id="highlight-logo" class="highlight-logo"></div>
             <div class="highlight-headline">
@@ -290,7 +291,7 @@
               <use href="#court-left-end" transform="translate(1000 0) scale(-1 1)" />
             </g>
             <circle id="court-play-marker" cx="500" cy="220" r="9" fill="#fff" stroke="#16212a" stroke-width="3" visibility="hidden" />
-            <g id="court-shot-chart" aria-label="Reported shot locations"></g>
+            <g id="court-shot-chart" aria-label="Shot locations"></g>
           </svg>
           </div>
           <button id="court-shot-toggle" class="scores-link court-shot-toggle" type="button" aria-controls="court-shot-chart" aria-pressed="false" hidden>All shots</button>
@@ -347,7 +348,7 @@
     </div>
     <dialog id="team-search" class="team-search" aria-labelledby="team-search-title">
       <div class="team-search-heading"><h2 id="team-search-title">Find your teams</h2><button id="team-search-close" type="button" aria-label="Close team search">×</button></div>
-      <p>Add NFL, college football, NBA, and men's college basketball teams to your favorites on this device.</p>
+      <p>Add NFL, college football, NBA, and men's or women's college basketball teams to your favorites on this device.</p>
       <label class="team-search-label" for="team-search-input" hidden>Team name</label>
       <input id="team-search-input" type="search" placeholder="Search teams…" autocomplete="off" hidden />
       <div class="team-search-leagues" role="group" aria-label="Choose league or division">
@@ -356,6 +357,7 @@
         <button type="button" data-league="fcs" aria-pressed="false">NCAAF · FCS</button>
         <button type="button" data-league="nba" aria-pressed="false">NBA</button>
         <button type="button" data-league="ncaam" aria-pressed="false">NCAAM · FBS</button>
+        <button type="button" data-league="ncaaw" aria-pressed="false">NCAAW · FBS</button>
       </div>
       <p id="team-search-status" role="status"></p>
       <div id="team-search-results" class="team-search-results"></div>

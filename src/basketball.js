@@ -3,7 +3,7 @@ import { broadcastNetworks, matchupPredictor, liveWinProbability } from "./game-
 import { comparePlays } from "./play-order.js";
 import { normalizeBasketballShot } from "./basketball-shots.js";
 
-export const BASKETBALL_LEAGUES = ["nba", "mens-college-basketball"];
+export const BASKETBALL_LEAGUES = ["nba", "mens-college-basketball", "womens-college-basketball"];
 export const isBasketballLeague = (league) => BASKETBALL_LEAGUES.includes(league);
 
 const LEADER_CATEGORIES = [
