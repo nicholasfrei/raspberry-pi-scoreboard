@@ -39,15 +39,30 @@ membership, while retaining each basketball team's own name and feed. NCAAM uses
 two halves; NCAAW uses four ten-minute quarters, halftime after Q2, and overtime
 starting at period 5. Both use NCAA court markings and the same play/leader logic.
 
+### Basketball live context bar
+
+For NBA, NCAAM and NCAAW, the full-width strip beneath the scores shows halftime
+or a period break first, then team timeouts (`ALA TIMEOUT`) or official/TV timeouts.
+Otherwise it highlights **6+ unanswered points in the current period**, including
+free throws, such as `BAY 8–0 RUN · LAST 2:14`. The duration uses reported game
+clocks, not wall-clock time; it is omitted when unavailable. Opponent points or
+a new period end the run. Corrections, incomplete score history, or play-by-play
+that trails the scoreboard do not produce a claimed run.
+
+When no run or break applies, the strip shows `BAY LEADS BY 11` or `TIE GAME`.
+It stays one large, stable line rather than rotating. Pregame remains `Countdown`,
+and completed games always show **FINAL**. Existing offline/feed-delay notices
+continue to override live context.
+
 ### Basketball shot charts
 
-NBA, NCAAM and NCAAW courts default to the **last field-goal attempt**, with a team-colored filled
-circle for a make and a hollow circle for a miss. The marker remains through
-timeouts, rebounds and free throws until the next field-goal attempt. **All shots**
-in the court's top-right gutter switches to every reported field-goal attempt
-from both teams, including overtime; the same button then says **Live** to return
-to the latest attempt. This preference stays across polls, game changes and page
-reloads until toggled back (or just for the page if browser storage is blocked).
+NBA, NCAAM and NCAAW courts default to **All shots**, showing every reported
+field-goal attempt from both teams, including overtime, with a team-colored filled
+circle for a make and a hollow circle for a miss. **Live** in the court's top-right
+gutter switches to the last field-goal attempt. That marker remains through
+timeouts, rebounds and free throws until the next field-goal attempt. The button
+then says **All shots** to return to the full chart. The chosen mode stays across
+polls for the current game; opening another game or reloading starts in All shots.
 The controls use the existing button style without shrinking or covering the court.
 
 Away shots are always plotted toward the left basket, home shots toward the right,
@@ -141,7 +156,7 @@ physical readability: check the 10-inch panel at the actual viewing distance.
 The app prioritizes a live game for the selected team. Between games, it shows
 the most recent final and previews the next matchup. **1 day (24 hours) before kickoff by default**,
 the upcoming matchup replaces the final and shows a ticking **HH:MM:SS** countdown
-in the score area, beginning at `24:00:00`. In **Settings → Heads-up countdown**,
+in the score area, beginning at `24:00:00`. In **Settings → Next game countdown**,
 choose **1, 3, 5, or 7 days**. The selection applies immediately on this device,
 is saved across navigation and restarts, and also controls when scheduled favorites
 enter the automatic display cycle. Longer windows keep the same total-hours format
@@ -479,7 +494,10 @@ takeover also updates that score on refresh without restarting its timer.
 NBA and men's or women's college basketball use play text as well as ESPN's event type to
 recognize timeouts, turnovers (including traveling and offensive-foul turnovers),
 made dunks, made three-pointers, and free throws. Made and missed free throws have
-distinct labels, including technical and flagrant attempts. Missed or blocked
+distinct labels, including technical and flagrant attempts. Both show the play
+description with the shooter's name and any reported attempt number (for example,
+`Hannah Stuelke makes free throw 1 of 2`) rather than replacing it with the score.
+Missed or blocked
 dunks and three-point attempts do not trigger scoring celebrations; score
 corrections on non-shot plays do not create baskets. Challenge results that
 mention retaining or charging a timeout are not new timeout events.

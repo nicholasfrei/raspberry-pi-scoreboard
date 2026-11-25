@@ -1,6 +1,5 @@
 import { fieldBranding } from "./field-branding.js";
 
-export const SHOT_CHART_VIEW_KEY = "scoreboard-basketball-shot-view";
 const SVG_NS = "http://www.w3.org/2000/svg";
 const LEAGUE_LABELS = { nba: "NBA", "mens-college-basketball": "NCAAM", "womens-college-basketball": "NCAAW" };
 const COLLEGE_LEAGUES = ["mens-college-basketball", "womens-college-basketball"];
@@ -97,12 +96,10 @@ function shotLabel({ play, team, league, estimated }) {
   return `${team.abbreviation} · ${period} · ${play.clock ?? "—"} · ${play.shot.made ? "Made" : "Missed"}${location} · ${play.text}`;
 }
 
-/** Court-only controls: the mode persists; shot history always belongs to game. */
-export function createBasketballShotChart({ svg, layer, toggle, legend, note, detail, storage,
+/** Court-only controls: each game opens with all shots; polls retain the mode. */
+export function createBasketballShotChart({ svg, layer, toggle, legend, note, detail,
   document = svg.ownerDocument }) {
-  let mode = "live";
-  try { if (storage?.getItem(SHOT_CHART_VIEW_KEY) === "all") mode = "all"; }
-  catch { /* Private/kiosk storage may be unavailable. */ }
+  let mode = "all";
   let game = null;
   let view = null;
   let renderKey = null;
@@ -192,8 +189,6 @@ export function createBasketballShotChart({ svg, layer, toggle, legend, note, de
     if (!view?.enabled) return;
     mode = mode === "all" ? "live" : "all";
     selectedId = null;
-    try { storage?.setItem(SHOT_CHART_VIEW_KEY, mode); }
-    catch { /* Retain the in-memory choice if storage is blocked. */ }
     render();
   });
   layer.addEventListener("click", (event) => {
@@ -212,7 +207,10 @@ export function createBasketballShotChart({ svg, layer, toggle, legend, note, de
   });
   detail.addEventListener("click", () => { selectedId = null; updateDetail(); });
   return { update(nextGame) {
-    if (game?.id !== nextGame?.id || game?.league !== nextGame?.league) selectedId = null;
+    if (game?.id !== nextGame?.id || game?.league !== nextGame?.league) {
+      mode = "all";
+      selectedId = null;
+    }
     game = nextGame;
     render();
   } };

@@ -77,6 +77,8 @@
               <span class="meta-divider" aria-hidden="true">·</span>
               <span id="game-venue">ESPN public score feed</span>
               <span class="meta-divider" aria-hidden="true">·</span>
+              <span id="game-category" hidden></span>
+              <span id="game-category-divider" class="meta-divider" aria-hidden="true" hidden>·</span>
               <span id="game-broadcast" class="broadcast-badge">TBD</span>
               <span id="game-detail" hidden>Checking the latest score…</span>
             </div>
@@ -93,7 +95,7 @@
               </div>
             </div>
             <div class="topline-actions">
-              <a id="browse-games" class="scores-link" href="/games">Scores</a>
+              <a id="browse-games" class="scores-link" href="/games?view=favorites">Scores</a>
               <span id="game-status" class="status-pill"><i></i><span id="game-status-text">CONNECTING</span></span>
             </div>
           </div>
@@ -294,7 +296,7 @@
             <g id="court-shot-chart" aria-label="Shot locations"></g>
           </svg>
           </div>
-          <button id="court-shot-toggle" class="scores-link court-shot-toggle" type="button" aria-controls="court-shot-chart" aria-pressed="false" hidden>All shots</button>
+          <button id="court-shot-toggle" class="scores-link court-shot-toggle" type="button" aria-controls="court-shot-chart" aria-pressed="true" hidden>Live</button>
           <div id="court-shot-legend" class="court-shot-legend" hidden></div>
           <p id="court-shot-note" class="court-shot-note" role="status" hidden></p>
           <p id="court-shot-detail" class="court-shot-detail" role="status" hidden></p>
@@ -362,7 +364,7 @@
       <p id="team-search-status" role="status"></p>
       <div id="team-search-results" class="team-search-results"></div>
       <div class="team-search-footer">
-        <div class="app-tools" aria-label="App controls"><button type="button" data-open-settings aria-haspopup="dialog">Settings</button><button type="button" data-exit-app aria-haspopup="dialog">Shutdown</button></div>
+        <div class="app-tools" aria-label="App controls"><button type="button" data-open-settings aria-haspopup="dialog">Settings</button><button type="button" data-exit-app aria-haspopup="dialog">Exit</button></div>
         <button id="favorites-edit" type="button">Edit favorites</button>
       </div>
     </dialog>

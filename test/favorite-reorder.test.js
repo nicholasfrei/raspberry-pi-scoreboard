@@ -6,6 +6,8 @@ function picker() {
   const captures = new Map();
   class Element extends EventTarget {
     children = [];
+    dataset = {};
+    style = { setProperty() {} };
     classes = new Set();
     classList = { add: (name) => this.classes.add(name), remove: (name) => this.classes.delete(name) };
     setAttribute() {}

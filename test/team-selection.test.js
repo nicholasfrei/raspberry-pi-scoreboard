@@ -151,7 +151,8 @@ test("explicit links override the saved team; removed favorites fall back safely
 
 function element() {
   return {
-    children: [], attributes: {}, events: {}, hidden: false,
+    children: [], attributes: {}, events: {}, hidden: false, dataset: {},
+    style: { setProperty(key, value) { this[key] = value; } },
     replaceChildren() { this.children = []; },
     append(child) { this.children.push(child); },
     setAttribute(key, value) { this.attributes[key] = value; },
@@ -197,7 +198,8 @@ test("the dashboard shows one favorite and opens a vertical, touch-scrollable li
   assert.match(css, /\.team-picker\s*\{[^}]*flex-direction: column;[^}]*overflow-y: auto;[^}]*touch-action: pan-y;/);
   assert.match(css, /\.favorite-team\s*\{[^}]*flex: none;[^}]*min-height: 44px;/);
   assert.match(css, /\.favorite-team\[aria-current="page"\]/);
-  assert.match(css, /\.favorite-team\[aria-current="page"\]\s*\{[^}]*border-color: var\(--team-color\);/);
+  assert.match(css, /#team-picker-toggle, \.team-picker \.favorite-team\s*\{[^}]*border-color: color-mix\(in srgb, var\(--favorite-color/);
+  assert.doesNotMatch(css, /\.favorite-team\[aria-current="page"\]\s*\{[^}]*var\(--team-color\)/);
   assert.match(css, /\.team-menu\[hidden\], \.favorite-toggle\[hidden\]\s*\{ display: none; \}/);
 });
 

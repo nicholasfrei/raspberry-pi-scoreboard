@@ -21,6 +21,7 @@ import { winChanceTeams } from "./win-chance.js";
 import { CELEBRATION_TEAMS, celebrationPreview, renderTouchdownCelebration } from "./touchdown-celebrations.js";
 import { BASKETBALL_GOALS, basketballShotGeometry, createBasketballGoal, createBasketballShot } from "./basketball-shot.js";
 import { createBasketballShotChart } from "./basketball-shot-chart.js";
+import { basketballStatus } from "./basketball-status.js";
 
 function fitDisplay() {
   const scale = displayScale(window.innerWidth, window.innerHeight);
@@ -58,8 +59,7 @@ const basketballShot = createBasketballShot({ svg: document.querySelector(".bask
 const basketballShotChart = createBasketballShotChart({ svg: document.querySelector(".basketball-court"),
   layer: document.querySelector("#court-shot-chart"), toggle: document.querySelector("#court-shot-toggle"),
   legend: document.querySelector("#court-shot-legend"), note: document.querySelector("#court-shot-note"),
-  detail: document.querySelector("#court-shot-detail"),
-  storage: { getItem: (key) => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) } });
+  detail: document.querySelector("#court-shot-detail") });
 let highlightTimer;
 let activeHighlight = null;
 let previewPending = new URLSearchParams(location.search).get("preview");
@@ -548,8 +548,8 @@ function updateBallMarkers(game) {
     const pause = game.ballHeld && /timeout/i.test(game.fieldContext?.lastPlayType ?? "") ? "TIMEOUT · " : "";
     document.querySelector("#ball-detail").replaceChildren(pause, possession, " · ", down, ` · ${position}`);
   } else {
-    document.querySelector("#ball-detail").textContent = game.sport === "basketball" && game.state !== "scheduled"
-      ? game.state === "live" ? "Game in progress" : "Basketball court · play-by-play below"
+    document.querySelector("#ball-detail").textContent = game.sport === "basketball"
+      ? basketballStatus(game)
       : game.state === "live" && game.period === 2 && /halftime/i.test(game.status)
         ? "Halftime · awaiting second-half kickoff" : ballPositionFallback(game);
   }
@@ -928,8 +928,18 @@ function matchupTeamName(team) {
   return fullName || team?.shortName || "Unknown team";
 }
 
+function updateGameCategory(game) {
+  const label = game?.league === "mens-college-basketball" ? "Men's BBall"
+    : game?.league === "womens-college-basketball" ? "Women's BBall" : "";
+  const category = document.querySelector("#game-category");
+  category.textContent = label;
+  category.hidden = !label;
+  document.querySelector("#game-category-divider").hidden = !label;
+}
+
 function updateGame(game, nextGame, demo = false) {
   displayedGame = game;
+  updateGameCategory(game);
   updateCountdown();
   lastGameState = game?.state ?? null;
   elements.gameClock.hidden = true;
@@ -1507,10 +1517,6 @@ if (demo === "drive") {
     }
     favoriteHold.start();
   }
-  const browse = document.querySelector("#browse-games");
-  const activeLeague = watchedGame?.league ?? activeTeamKey?.split(":")[0];
-  browse.href = `/games?league=${["nba", "mens-college-basketball", "womens-college-basketball"].includes(activeLeague)
-    ? activeLeague : activeLeague === "nfl" ? "nfl" : "college-football"}`;
   void refreshFavoriteStatuses();
   const polling = createRefreshLoop({
     refresh: refreshScoreboard,

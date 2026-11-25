@@ -229,6 +229,10 @@ body {
 .game-clock[hidden] { display: none; }
 /* Reserve possession space independently of the field's fitted size. */
 .score-readout { grid-area: readout; display: grid; grid-template-columns: 54px minmax(0, 1fr) var(--clock-width) minmax(0, 1fr) 54px; align-items: center; gap: 8px; font-variant-numeric: tabular-nums lining-nums; }
+/* Basketball needs three-digit scores, not the two reserved football icons.
+   Keep the clock centered and give each 132px score a 208px track. */
+.mount.is-basketball .score-readout { grid-template-columns: minmax(0, 1fr) var(--clock-width) minmax(0, 1fr); gap: 12px; }
+.mount.is-basketball .possession-ball { display: none; }
 .possession-ball { display: block; width: 100%; height: auto; }
 .possession-ball[hidden] { visibility: hidden; }
 .score-number { min-width: 0; color: #f5f4eb; font-size: var(--type-score); font-weight: 700; line-height: 1; letter-spacing: -.04em; text-align: center; }
@@ -242,6 +246,7 @@ body {
 .game-meta { display: flex; flex: 1; min-width: 0; align-items: center; gap: 12px; color: #adbac7; font-size: var(--type-detail); font-weight: 400; line-height: 1.5; letter-spacing: .015em; white-space: nowrap; }
 .game-meta [hidden] { display: none; }
 .game-meta #game-label { flex: none; }
+.game-meta #game-category { flex: none; color: inherit; font-weight: inherit; }
 .game-meta #game-broadcast { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .game-meta #game-venue { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .meta-divider { flex: none; color: #657663; }
@@ -312,12 +317,12 @@ body {
 .team-picker .favorite-team img { flex: none; }
 .team-picker .favorite-league { color: #8997a5; font-size: .88em; font-weight: 600; }
 .favorite-team:hover { background: #373e47; color: #fff; }
-.favorite-team[aria-current="page"] { border-color: var(--team-color); background: #373e47; color: #cdd9e5; }
-.team-picker .favorite-team:hover { background: var(--panel); }
-.team-picker .favorite-team[aria-current="page"] { border-color: var(--team-color); background: #373e47; color: #cdd9e5; }
+.favorite-team[aria-current="page"] { color: #cdd9e5; }
 .favorite-team:focus-visible { outline: 3px solid #70c9ff; outline-offset: -3px; }
-#team-picker-toggle { border-color: color-mix(in srgb, var(--favorite-color, var(--panel)) 60%, var(--paper)); background: color-mix(in srgb, var(--favorite-color, var(--panel)) 32%, var(--panel)); color: #cdd9e5; }
-#team-picker-toggle:hover, #team-picker-toggle[aria-expanded="true"] { background: color-mix(in srgb, var(--favorite-color, var(--panel)) 42%, var(--panel)); color: #fff; }
+#team-picker-toggle, .team-picker .favorite-team { border-color: color-mix(in srgb, var(--favorite-color, var(--panel)) 60%, var(--paper)); background: color-mix(in srgb, var(--favorite-color, var(--panel)) 32%, var(--panel)); color: #cdd9e5; }
+#team-picker-toggle:hover, #team-picker-toggle[aria-expanded="true"], .team-picker .favorite-team:hover { background: color-mix(in srgb, var(--favorite-color, var(--panel)) 42%, var(--panel)); color: #fff; }
+#team-picker-toggle[data-generic="true"] { border-color: var(--panel-border); background: var(--control); }
+#team-picker-toggle[data-generic="true"]:hover, #team-picker-toggle[data-generic="true"][aria-expanded="true"] { background: var(--control-hover); }
 .broadcast-badge { padding: 4px 10px; border: 1px solid var(--panel-border); border-radius: 5px; background: var(--panel); color: #cdd9e5; white-space: normal; }
 
 .field-wrap {

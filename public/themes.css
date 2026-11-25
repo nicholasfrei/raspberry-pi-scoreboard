@@ -67,7 +67,6 @@ html[data-theme] :is(.scores-link:hover, .games-leagues a:hover, .favorite-team:
   #team-picker-toggle:hover, #team-picker-toggle[aria-expanded="true"], #refresh-button:hover,
   .games-week-options button:hover, .games-date-choice[aria-pressed="true"]) { color: var(--text-strong); }
 html[data-theme] :is(.team-search button, .favorite-drag-handle:hover, .team-search-open:hover,
-  .favorite-team:hover, .favorite-team[aria-current="page"],
   .games-week-options button[aria-pressed="true"], .drive-heading button:not(.scores-link),
   #recent-plays li:first-child, .drive-item[aria-pressed="true"]) { background: var(--control); }
 html[data-theme] .team-search button:disabled { background: transparent; }

@@ -15,6 +15,10 @@ function favoriteLeague(key) {
   })[String(key).split(":", 1)[0]] ?? "";
 }
 
+function setFavoriteColor(element, team) {
+  element.style.setProperty("--favorite-color", /^#[0-9a-f]{6}$/i.test(team?.color) ? team.color : "var(--panel)");
+}
+
 /** A navigation starts a fresh view: no old game's scores, animations or requests. */
 export function renderTeamPicker(container, catalog, activeKey, { document, remember = () => {}, onRemove, onEdit, onReorder, editing = false, isEditing = () => editing }) {
   container.replaceChildren();
@@ -22,6 +26,8 @@ export function renderTeamPicker(container, catalog, activeKey, { document, reme
   for (const team of catalog.teams) {
     const link = document.createElement("a");
     link.className = "favorite-team";
+    link.dataset.favoriteKey = team.key;
+    setFavoriteColor(link, team);
     link.draggable = false;
     link.href = `/?team=${encodeURIComponent(team.key)}&manual=1`;
     link.title = team.name;
@@ -133,12 +139,21 @@ function bindFavoriteReorder(item, handle, { editing, onReorder }) {
   };
 }
 
-export function renderFavoriteToggle(button, teams, activeKey, { document, temporary = false }) {
+export function renderFavoriteToggle(button, teams, activeKey, { document, temporary = false, generic = false }) {
   button.replaceChildren();
   button.hidden = teams.length === 0;
-  const team = teams.find((favorite) => favorite.key === activeKey) ?? teams[0];
+  button.setAttribute("data-generic", String(generic));
+  const team = generic ? null : teams.find((favorite) => favorite.key === activeKey) ?? teams[0];
   // The watched game's home team may be unrelated to this favorite.
-  button.style.setProperty("--favorite-color", /^#[0-9a-f]{6}$/i.test(team?.color) ? team.color : "var(--panel)");
+  setFavoriteColor(button, team);
+  if (generic) {
+    const label = document.createElement("span");
+    label.textContent = "Favorites";
+    button.append(label);
+    button.setAttribute("aria-label", "Choose favorite team");
+    button.removeAttribute("aria-current");
+    return;
+  }
   if (!team) return;
   if (uiLogoCandidates(team).length) {
     const image = document.createElement("img");
@@ -260,7 +275,11 @@ export const teamSearchTabs = {
 };
 
 export async function startTeamPicker({ temporary = false, onFavoritesChange = () => {} } = {}) {
-  const requested = new URLSearchParams(location.search).get("team");
+  const params = new URLSearchParams(location.search);
+  const requested = params.get("team");
+  // Scores navigation is a game selection, not a favorite selection. Keep
+  // Upcoming Games' explicit favorite identity while neutralizing Scores.
+  const generic = temporary && (params.get("source") === "scores" || !requested);
   const container = document.querySelector("#team-picker");
   const toggle = document.querySelector("#team-picker-toggle");
   const menu = document.querySelector("#team-menu");
@@ -268,7 +287,7 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
   const status = document.querySelector("#team-search-status");
   const edit = document.querySelector("#favorites-edit");
   edit.disabled = true;
-  status.textContent = "Loading teams… Settings and Shutdown are available below.";
+  status.textContent = "Loading teams… Settings and Exit are available below.";
   // Device controls must remain reachable before the catalog loads or while offline.
   let openSearch = () => dialog.showModal();
   document.querySelector("#team-search-open").addEventListener("click", () => openSearch());
@@ -318,7 +337,7 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
     };
     const render = () => {
       done.hidden = !editing;
-      renderFavoriteToggle(toggle, teams, activeKey, { document, temporary });
+      renderFavoriteToggle(toggle, teams, activeKey, { document, temporary, generic });
       renderTeamPicker(container, { teams }, temporary ? null : activeKey, { document, remember, editing, isEditing: () => editing,
         onEdit: () => setEditing(true),
         onReorder: (orderedKeys) => {
@@ -432,7 +451,10 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
     // Do not delay the scoreboard or replace menu links during a touch gesture.
     void hydrateFavoriteColors(teams, { includeLogos: true }).then((changed) => {
       if (!changed) return;
-      renderFavoriteToggle(toggle, teams, activeKey, { document, temporary });
+      renderFavoriteToggle(toggle, teams, activeKey, { document, temporary, generic });
+      for (const link of container.querySelectorAll(".favorite-team")) {
+        setFavoriteColor(link, teams.find((team) => team.key === link.dataset.favoriteKey));
+      }
       refreshThemeLogos(document);
       if (!temporary) save();
     });
@@ -441,7 +463,7 @@ export async function startTeamPicker({ temporary = false, onFavoritesChange = (
     // A catalog failure must not prevent the original single-team display loading.
     container.hidden = true;
     toggle.hidden = true;
-    status.textContent = "Teams are unavailable. Settings and Shutdown are available below.";
+    status.textContent = "Teams are unavailable. Settings and Exit are available below.";
     return requested;
   }
 }

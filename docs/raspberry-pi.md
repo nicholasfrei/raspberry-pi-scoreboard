@@ -139,23 +139,36 @@ for OS-specific guidance.
 
 ### Exit to the desktop and change Wi-Fi
 
-Open **Find your teams** using the search icon, tap **Shutdown** in its footer,
-then confirm **Shutdown app**. Chromium closes and the
+Open **Find your teams** using the search icon, tap **Exit** in its footer,
+then confirm **Exit to desktop**. Like **Alt+F4**, Chromium closes and the
 Pi desktop remains running. Use the desktop network menu to select the new
 Wi-Fi network; enable the on-screen keyboard below to enter its password.
-To restart the app, turn the Pi off and on again: use the desktop's **Shutdown**
-option before switching off power. A desktop **Reboot** also relaunches it.
+To reopen the app without rebooting, run `~/start-scoreboard-kiosk.sh` from a
+desktop terminal. A desktop **Reboot** also relaunches it. Do not switch off
+power without using the desktop's **Shutdown** option first.
 
 This works with the dedicated `chromium-scoreboard` profile in the launcher above.
 The server must run as the same non-root user as the desktop, and the
 kiosk must open `http://localhost:4173/` (or the loopback IP). No additional sudo
 permissions are needed. The app sends SIGTERM only to that user's dedicated
-Chromium kiosk process; the Node server continues running. The autostart command
-above runs once per desktop login, so it does not reopen the window immediately.
+Chromium kiosk process and verifies that it exits. If it is unresponsive after
+two seconds, the app force-closes that same process with SIGKILL (checking the
+process start time to protect against PID reuse). It reports an error if the
+browser still does not exit; the Node server continues running. The autostart
+command above runs once per desktop login, so it does not reopen the window immediately.
 If you use a different launcher, use the same profile path and avoid a browser
 restart loop. Exit is unavailable from a remote browser or ordinary desktop tab;
 the confirmation explains this if it cannot find the kiosk. **Alt+F4** remains
 available when a keyboard is attached.
+
+For a repeatable Linux desktop test without using the Pi, run
+`npm run test:kiosk:sandbox` with Docker Desktop running. It builds a Debian
+Trixie container with real Chromium, Xvfb, and Openbox, clicks the app's exit
+controls, and checks that the kiosk window disappears while the desktop, another
+browser, and server remain running. It also compares Alt+F4 and exercises a
+frozen-browser force-close. It uses Docker's host architecture (ARM64 on Apple
+Silicon). This checks window/process behavior, not the Pi's
+Wayland session, launcher configuration, or physical display.
 
 ### App themes
 
@@ -165,7 +178,7 @@ Frappé, Macchiato, or Mocha. Themes apply immediately throughout the interface
 and are saved in the browser profile across navigation, reloads, and Pi restarts.
 Team colors and field/court artwork keep their original branding.
 
-Under **Heads-up countdown** in the same Settings dialog, choose **1, 3, 5, or
+Under **Next game countdown** in the same Settings dialog, choose **1, 3, 5, or
 7 days** before a game. The default is **1 day (24 hours)**. This controls when
 the next matchup replaces the last final with a countdown and when upcoming
 favorites enter the automatic cycle. Like the theme, it applies immediately and

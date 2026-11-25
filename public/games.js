@@ -202,7 +202,7 @@ function render(payload) {
     const card = element("a", `game-card is-${game.state}`);
     const favoriteKey = matchupFavoriteKey(game, favoritesView ? favoriteKeys ?? [] : []);
     const gameLeague = game.league ?? league;
-    const href = `/?league=${gameLeague}&game=${encodeURIComponent(game.id)}${favoriteKey ? `&team=${encodeURIComponent(favoriteKey)}` : ""}`;
+    const href = `/?league=${gameLeague}&game=${encodeURIComponent(game.id)}${favoriteKey ? `&team=${encodeURIComponent(favoriteKey)}` : ""}&source=scores`;
     card.href = href;
     const selectGame = () => {
       // Selecting a game again starts a new hold, rather than restoring an old one.

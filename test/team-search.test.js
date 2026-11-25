@@ -41,7 +41,7 @@ test("search keeps device controls reachable while the catalog is loading or off
   await loading;
   node("#team-search-open").click();
   assert.equal(node("#team-search").open, true);
-  assert.match(node("#team-search-status").textContent, /Settings and Shutdown are available/);
+  assert.match(node("#team-search-status").textContent, /Settings and Exit are available/);
 });
 
 test("team picker exposes football and basketball search tabs and hides the search field", async () => {
@@ -228,7 +228,7 @@ test("team search results omit the league suffix while favorites retain it", asy
 });
 
 function element() {
-  return { children: [], events: {}, attributes: {},
+  return { children: [], events: {}, attributes: {}, dataset: {},
     style: { setProperty(key, value) { this[key] = value; } },
     append(child) { this.children.push(child); }, replaceChildren() { this.children = []; },
     setAttribute(key, value) { this.attributes[key] = value; },
@@ -274,6 +274,55 @@ test("favorite tint stays with the button's team, including an away favorite and
   }
   renderFavoriteToggle(toggle, [], null, { document: { createElement: element } });
   assert.equal(toggle.style["--favorite-color"], "var(--panel)");
+});
+
+test("Scores uses a neutral Favorites label without a stale team logo, then restores favorite identity", async () => {
+  const toggle = element();
+  const favorite = { ...teams[1], color: "#BF5700", logo: "https://example.com/texas.png" };
+  renderFavoriteToggle(toggle, [favorite], favorite.key, { document: { createElement: element } });
+  renderFavoriteToggle(toggle, [favorite], favorite.key, { document: { createElement: element }, temporary: true, generic: true });
+  assert.equal(toggle.children.length, 1, "no team logo remains");
+  assert.equal(toggle.children[0].textContent, "Favorites");
+  assert.equal(toggle.style["--favorite-color"], "var(--panel)");
+  assert.equal(toggle.attributes["aria-current"], undefined);
+  assert.equal(toggle.attributes["data-generic"], "true");
+  assert.equal(toggle.attributes["aria-label"], "Choose favorite team");
+  renderFavoriteToggle(toggle, [favorite], favorite.key, { document: { createElement: element } });
+  assert.equal(toggle.children[1].textContent, "Longhorns");
+  assert.equal(toggle.style["--favorite-color"], favorite.color);
+  assert.equal(toggle.attributes["data-generic"], "false");
+  const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
+  assert.match(css, /#team-picker-toggle\[data-generic="true"\]\s*\{[^}]*border-color: var\(--panel-border\); background: var\(--control\)/);
+  assert.match(css, /#team-picker-toggle\[data-generic="true"\]:hover, #team-picker-toggle\[data-generic="true"\]\[aria-expanded="true"\]\s*\{ background: var\(--control-hover\)/);
+});
+
+test("every favorite row keeps its own tint regardless of selection or preview navigation", () => {
+  const favorites = [
+    { ...teams[0], color: "#002244" },
+    { ...teams[1], color: "#BF5700" },
+    { key: "nba:sa", name: "San Antonio Spurs", mascot: "Spurs", color: "#000000" },
+    { key: "nba:sac", name: "Sacramento Kings", mascot: "Kings", color: "invalid" },
+  ];
+  const container = element();
+  for (const activeKey of [favorites[0].key, favorites[1].key, null]) {
+    renderTeamPicker(container, { teams: favorites }, activeKey, { document: { createElement: element } });
+    for (const [index, link] of container.children.entries()) {
+      assert.equal(link.dataset.favoriteKey, favorites[index].key);
+      assert.equal(link.style["--favorite-color"], index === 3 ? "var(--panel)" : favorites[index].color);
+      assert.equal(link.attributes["aria-current"], favorites[index].key === activeKey ? "page" : undefined);
+    }
+  }
+});
+
+test("favorite tint styles are shared by the dropdown and toggle without gray selected/hover overrides", async () => {
+  const css = await readFile(new URL("../public/styles.css", import.meta.url), "utf8");
+  const themes = await readFile(new URL("../public/themes.css", import.meta.url), "utf8");
+  assert.match(css, /#team-picker-toggle, \.team-picker \.favorite-team\s*\{[^}]*background: color-mix\(in srgb, var\(--favorite-color, var\(--panel\)\) 32%, var\(--panel\)\)/);
+  assert.match(css, /#team-picker-toggle:hover, #team-picker-toggle\[aria-expanded="true"\], \.team-picker \.favorite-team:hover\s*\{[^}]*background: color-mix/);
+  assert.doesNotMatch(css, /\.favorite-team\[aria-current="page"\]\s*\{[^}]*background:/);
+  for (const rule of themes.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (/favorite-team/.test(rule[1])) assert.doesNotMatch(rule[2], /background:/);
+  }
 });
 
 test("older stored favorites pick up their own colors without changing selection or order", async () => {

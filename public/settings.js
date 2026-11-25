@@ -17,8 +17,8 @@ settings.innerHTML = `
   <div class="app-dialog-heading"><h2 id="app-settings-title">Settings</h2><button type="button" data-close aria-label="Close settings">×</button></div>
   <p>Choose a theme. Changes apply immediately on this device.</p>
   <div class="theme-options" role="group" aria-label="App theme"></div>
-  <h3 id="countdown-settings-title">Heads-up countdown</h3>
-  <p>Choose how early to show the next game's countdown. 1 day is 24 hours. Changes apply immediately on this device.</p>
+  <h3 id="countdown-settings-title">Next game countdown</h3>
+  <p>Choose how early to show the next game's countdown. Changes apply immediately on this device.</p>
   <div class="countdown-options" role="group" aria-labelledby="countdown-settings-title"></div>
   <p class="settings-status" role="status"></p>
   <div class="app-dialog-actions"><button type="button" data-close>Done</button></div>`;
@@ -69,10 +69,9 @@ exit.setAttribute("aria-labelledby", "app-exit-title");
 exit.setAttribute("aria-describedby", "app-exit-description");
 exit.innerHTML = `
   <div class="app-dialog-heading"><h2 id="app-exit-title">Exit scoreboard?</h2></div>
-  <p id="app-exit-description">This closes the app and returns to the desktop.</p>
-  <p class="restart-note">To restart the app, turn the Raspberry Pi off and on again.</p>
+  <p id="app-exit-description">Close the scoreboard window and return to the desktop. The Raspberry Pi stays on.</p>
   <p class="settings-status" role="status"></p>
-  <div class="app-dialog-actions"><button type="button" data-close autofocus>Cancel</button><button type="button" class="shutdown-app">Shutdown app</button></div>`;
+  <div class="app-dialog-actions"><button type="button" data-close autofocus>Cancel</button><button type="button" class="shutdown-app">Exit to desktop</button></div>`;
 document.body.append(settings, exit);
 for (const dialog of [settings, exit]) {
   for (const button of dialog.querySelectorAll("[data-close]")) button.addEventListener("click", () => dialog.close());
@@ -100,7 +99,7 @@ shutdown.addEventListener("click", async () => {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Could not close the kiosk. Please try again.");
-    status.textContent = "The scoreboard kiosk has closed. You can close this tab.";
+    status.textContent = "The scoreboard window has closed.";
   } catch (error) {
     status.textContent = error.name === "TimeoutError" || error.name === "TypeError"
       ? "Could not reach the local app server. Please try again." : error.message;

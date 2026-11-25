@@ -4,6 +4,14 @@ import { browseGames, createGameBrowser, gameDate, isValidGameDate } from "../sr
 import { startTeamPicker } from "../public/team-picker.js";
 import { readFile } from "node:fs/promises";
 
+test("Scores opens Favorites without an active-league override", async () => {
+  const [dashboard, app] = await Promise.all([
+    "../public/index.html", "../public/app.js",
+  ].map((path) => readFile(new URL(path, import.meta.url), "utf8")));
+  assert.match(dashboard, /<a id="browse-games"[^>]*href="\/games\?view=favorites">Scores<\/a>/);
+  assert.doesNotMatch(app, /browse\.href\s*=/);
+});
+
 test("scores navigation has no decorative arrows and uses a compact, single-title header", async () => {
   const [dashboard, page, script, styles] = await Promise.all([
     "../public/index.html", "../public/games.html", "../public/games.js", "../public/styles.css",
@@ -266,11 +274,15 @@ test("a failed first load retries after backoff, and an empty valid slate is not
   assert.equal(calls, 2);
 });
 
-test("temporary watching preserves saved favorites and selection; favorite links still exit normally", async () => {
+for (const [search, generic] of [
+  ["?league=nfl&game=123", true],
+  ["?league=nfl&game=123&team=college-football:251&source=scores", true],
+  ["?league=nfl&game=123&team=college-football:251", false],
+]) test(`temporary watching preserves favorites and shows the correct picker: ${search}`, async () => {
   const originals = new Map(["document", "location", "localStorage", "fetch"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const writes = [];
   function node() {
-    return { children: [], attributes: {}, listeners: {},
+    return { children: [], attributes: {}, listeners: {}, dataset: {},
       style: { setProperty(key, value) { this[key] = value; } },
       replaceChildren() { this.children = []; }, append(child) { this.children.push(child); },
       setAttribute(key, value) { this.attributes[key] = value; },
@@ -287,14 +299,15 @@ test("temporary watching preserves saved favorites and selection; favorite links
   const teams = [{ key: "nfl:dal", name: "Dallas Cowboys", mascot: "Cowboys" },
     { key: "college-football:251", name: "Texas Longhorns", mascot: "Longhorns" }];
   try {
-    Object.assign(globalThis, { document, location: { search: "?league=nfl&game=123" },
+    Object.assign(globalThis, { document, location: { search },
       localStorage: { getItem: (key) => key === "scoreboard-favorite" ? "college-football:251" : JSON.stringify(teams),
         setItem: (...args) => writes.push(args) },
       fetch: async () => ({ ok: true, json: async () => ({ defaultKey: "nfl:dal", teams }) }),
     });
     assert.equal(await startTeamPicker({ temporary: true }), "college-football:251");
     assert.deepEqual(writes, [], "opening a temporary game must never persist selection or favorites");
-    assert.equal(nodes.get("#team-picker-toggle").children[0].textContent, "Longhorns");
+    assert.equal(nodes.get("#team-picker-toggle").children[0].textContent, generic ? "Favorites" : "Longhorns");
+    assert.equal(nodes.get("#team-picker-toggle").attributes["data-generic"], String(generic));
     assert.equal(nodes.get("#team-picker-toggle").attributes["aria-current"], undefined);
     const links = nodes.get("#team-picker").children.map((item) => item.children.find((child) => child.className === "favorite-team"));
     assert.ok(links.every((link) => !link.attributes["aria-current"]));

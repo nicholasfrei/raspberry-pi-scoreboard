@@ -6,7 +6,7 @@ import { normalizeBasketballShot } from "../src/basketball-shots.js";
 import { enrichBasketballGame } from "../src/basketball.js";
 import { normalizeGame } from "../src/scoreboard.js";
 import { createReplayFrames, REPLAY_GAMES } from "../src/replay.js";
-import { basketballShotPosition, basketballShotChartView, createBasketballShotChart, SHOT_CHART_VIEW_KEY }
+import { basketballShotPosition, basketballShotChartView, createBasketballShotChart }
   from "../public/basketball-shot-chart.js";
 
 const away = { id: "a", abbreviation: "AWY", color: "#000000" };
@@ -134,52 +134,63 @@ class Element {
   click(target = this) { this.listeners.click?.({ target }); }
 }
 
-function fixture(storage = new Map()) {
+function fixture() {
   const document = { createElement: (name) => new Element(name, document),
     createElementNS: (ns, name) => { assert.equal(ns, "http://www.w3.org/2000/svg"); return new Element(name, document); } };
   const nodes = Object.fromEntries(["svg", "layer", "toggle", "legend", "note", "detail"].map((name) => [name, document.createElement(name)]));
-  const chart = createBasketballShotChart({ ...nodes, document,
-    storage: storage instanceof Map ? { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) } : storage });
-  return { ...nodes, chart, storage };
+  const chart = createBasketballShotChart({ ...nodes, document });
+  return { ...nodes, chart };
 }
 
-test("button defaults to last shot, toggles to all/Live, and persists until explicitly changed", () => {
+for (const league of ["nba", "mens-college-basketball", "womens-college-basketball"]) {
+  test(`${league} opens with all shots and keeps Live mode only for the current game`, () => {
+    const v = fixture();
+    const g = { ...game(), league };
+    v.chart.update(g);
+    assert.equal(v.toggle.hidden, false);
+    assert.equal(v.toggle.textContent, "Live");
+    assert.equal(v.toggle.attributes["aria-pressed"], "true");
+    assert.equal(v.layer.children.length, 2);
+    const marker = v.layer.children[0];
+    v.chart.update(structuredClone(g));
+    assert.equal(v.layer.children[0], marker, "an unchanged poll preserves DOM and focus");
+    v.chart.update({ ...g, plays: [...g.plays, play("new")] });
+    assert.equal(v.layer.children.length, 3);
+    assert.equal(v.toggle.textContent, "Live", "new shots do not reset all-shots mode");
+    v.toggle.click();
+    assert.equal(v.toggle.textContent, "All shots");
+    assert.equal(v.toggle.attributes["aria-pressed"], "false");
+    assert.equal(v.layer.children.length, 1);
+    assert.equal(v.layer.children[0].dataset.shotId, "new");
+    v.chart.update(structuredClone(g));
+    assert.equal(v.toggle.textContent, "All shots", "polls retain Live mode");
+    assert.equal(v.layer.children[0].dataset.shotId, "last");
+    const reloaded = fixture();
+    reloaded.chart.update(g);
+    assert.equal(reloaded.layer.children.length, 2);
+    v.chart.update({ ...g, id: "next" });
+    assert.equal(v.layer.children.length, 2);
+    assert.equal(v.toggle.textContent, "Live", "another game resets to all shots");
+    v.toggle.click();
+    v.chart.update(g);
+    assert.equal(v.layer.children.length, 2, "returning to a game also starts with all shots");
+  });
+}
+
+test("switching leagues with the same game ID resets to all shots and clears selection", () => {
   const v = fixture();
-  const g = game();
-  v.chart.update(g);
-  assert.equal(v.toggle.hidden, false);
-  assert.equal(v.toggle.textContent, "All shots");
-  assert.equal(v.toggle.attributes["aria-pressed"], "false");
-  assert.equal(v.layer.children.length, 1);
-  assert.equal(v.layer.children[0].dataset.shotId, "last");
+  v.chart.update(game());
   v.toggle.click();
-  assert.equal(v.toggle.textContent, "Live");
-  assert.equal(v.toggle.attributes["aria-pressed"], "true");
-  assert.equal(v.storage.get(SHOT_CHART_VIEW_KEY), "all");
+  v.layer.click(v.layer.children[0]);
+  assert.equal(v.detail.hidden, false);
+  v.chart.update({ ...game(), league: "mens-college-basketball" });
   assert.equal(v.layer.children.length, 2);
-  const marker = v.layer.children[0];
-  v.chart.update(structuredClone(g));
-  assert.equal(v.layer.children[0], marker, "an unchanged poll preserves DOM and focus");
-  v.chart.update({ ...g, plays: [...g.plays, play("new")] });
-  assert.equal(v.layer.children.length, 3);
-  assert.equal(v.toggle.textContent, "Live", "new shots do not reset all-shots mode");
-  const reloaded = fixture(v.storage);
-  reloaded.chart.update(g);
-  assert.equal(reloaded.layer.children.length, 2);
-  v.chart.update({ ...g, id: "next", plays: [play("next-shot")] });
-  assert.equal(v.layer.children.length, 1);
-  assert.equal(v.layer.children[0].dataset.shotId, "next-shot");
-  assert.equal(v.toggle.textContent, "Live", "the preference survives game switches, not the shots");
-  v.toggle.click();
-  assert.equal(v.toggle.textContent, "All shots");
-  assert.equal(v.storage.get(SHOT_CHART_VIEW_KEY), "live");
-  const backToLive = fixture(v.storage);
-  backToLive.chart.update(g);
-  assert.equal(backToLive.layer.children.length, 1);
+  assert.equal(v.toggle.textContent, "Live");
+  assert.equal(v.detail.hidden, true);
 });
 
 test("corrections replace coordinates/results and removed shots disappear instead of accumulating", () => {
-  const v = fixture(new Map([[SHOT_CHART_VIEW_KEY, "all"]]));
+  const v = fixture();
   const original = game();
   v.chart.update(original);
   const changed = { ...original, plays: [play("first", { shot: { made: false, pointsAttempted: 3, coordinate: { x: 10, y: 20 } } })] };
@@ -195,7 +206,7 @@ test("corrections replace coordinates/results and removed shots disappear instea
 });
 
 test("shot markers expose safe text details on touch/keyboard with filled makes and hollow misses", () => {
-  const v = fixture(new Map([[SHOT_CHART_VIEW_KEY, "all"]]));
+  const v = fixture();
   const g = game();
   g.plays[0].text = "Shooter makes <img src=x> layup";
   v.chart.update(g);
@@ -220,7 +231,7 @@ test("shot markers expose safe text details on touch/keyboard with filled makes 
 });
 
 test("college chart controls identify the league, halves/quarters/overtime and estimated markers accessibly", () => {
-  const v = fixture(new Map([[SHOT_CHART_VIEW_KEY, "all"]]));
+  const v = fixture();
   for (const [league, label, period, periodLabel] of [
     ["mens-college-basketball", "NCAAM", 1, "H1"],
     ["mens-college-basketball", "NCAAM", 3, "OT1"],
@@ -259,11 +270,14 @@ test("college chart controls identify the league, halves/quarters/overtime and e
   }
 });
 
-test("blocked storage is harmless and chart controls clear for pregame, other leagues and game loss", () => {
-  const v = fixture({ getItem() { throw Error("blocked"); }, setItem() { throw Error("blocked"); } });
+test("chart controls clear for pregame, other leagues and game loss", () => {
+  const v = fixture();
   v.chart.update(game());
-  v.toggle.click();
   assert.equal(v.layer.children.length, 2);
+  v.toggle.click();
+  v.chart.update({ ...game(), state: "scheduled" });
+  v.chart.update(game());
+  assert.equal(v.toggle.textContent, "All shots", "the same game's state changes retain Live mode");
   for (const change of [{ state: "scheduled" }, { league: "nfl", sport: "football" }, { league: "wnba" }, null]) {
     v.chart.update(change ? { ...game(), ...change } : null);
     assert.equal(v.toggle.hidden, true);
@@ -273,7 +287,7 @@ test("blocked storage is harmless and chart controls clear for pregame, other le
     assert.equal(v.layer.children.length, 0);
   }
   v.chart.update(game());
-  assert.equal(v.toggle.textContent, "Live", "hidden controls cannot reset the preference");
+  assert.equal(v.toggle.textContent, "Live", "reopening after game loss starts with all shots");
   v.chart.update({ ...game(), state: "final" });
   assert.equal(v.toggle.hidden, false);
 });

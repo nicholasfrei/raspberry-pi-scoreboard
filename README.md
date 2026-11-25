@@ -47,7 +47,7 @@ uniformly for preview.
   punts. Dallas, Texas, Texas A&M, and Arkansas have custom touchdown animations.
 - **Pregame and between-game views:** the most recent result, next matchup,
   available ESPN win-chance estimates, and a ticking `HH:MM:SS` countdown during
-  the final 24 hours before kickoff by default. **Settings → Heads-up countdown**
+  the final 24 hours before kickoff by default. **Settings → Next game countdown**
   lets each device choose 1, 3, 5, or 7 days instead.
 - **Team selection:** configurable NFL and NCAAF favorites, with touchscreen
   controls and browser-local persistence. NBA and men's college basketball can

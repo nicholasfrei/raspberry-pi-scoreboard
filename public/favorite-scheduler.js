@@ -61,6 +61,7 @@ export function watchedGameReturnUrl(currentUrl) {
   url.searchParams.delete("team");
   url.searchParams.delete("autoGame");
   url.searchParams.delete("previewUntil");
+  url.searchParams.delete("source");
   return url.href;
 }
 

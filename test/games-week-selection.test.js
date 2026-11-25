@@ -278,7 +278,7 @@ test("selecting a scores card starts a new hold even when watching the same game
     selectedTeam: { shortName: "Home", score: "7" }, opponent: { shortName: "Away", score: "3" } }]));
   await settle();
   const card = nodes["#games-list"].children[0].children[0].children[1].children[0];
-  assert.equal(card.href, "/?league=nfl&game=1");
+  assert.equal(card.href, "/?league=nfl&game=1&source=scores");
   card.listeners.click();
   assert.deepEqual(removedStorageKeys, [WATCHED_GAME_HOLD_KEY]);
 });
@@ -304,8 +304,8 @@ test("Favorites loads the saved cross-league roster and links cards to their own
   await settle();
   const cards = nodes["#games-list"].children[0].children[0].children[1].children;
   assert.equal(cards.length, 2, "completed and upcoming games share the date grid");
-  assert.equal(cards[0].href, "/?league=nfl&game=1&team=nfl%3Adal");
-  assert.equal(cards[1].href, "/?league=nba&game=2&team=nba%3Alal");
+  assert.equal(cards[0].href, "/?league=nfl&game=1&team=nfl%3Adal&source=scores");
+  assert.equal(cards[1].href, "/?league=nba&game=2&team=nba%3Alal&source=scores");
   cards[1].listeners.click();
   assert.match(cards[1].href, /&previewUntil=\d+$/);
   assert.match(nodes["#games-week"].textContent, /Thu, Nov 5, 2026.*Wed, Nov 11, 2026/);

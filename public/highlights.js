@@ -45,7 +45,7 @@ export function highlightDetail(event, game) {
   if (event.kind === "blocked-field-goal" && event.player) return `BLOCKED BY ${event.player}`;
   if (event.kind === "sack" && event.player) return `SACK BY ${event.player}`;
   if (event.kind === "tackle-for-loss" && event.player) return `STOPPED BY ${event.player}`;
-  if (["touchdown", "field-goal", "basketball-score", "basketball-three-pointer", "basketball-dunk", "basketball-free-throw"].includes(event.kind)) {
+  if (["touchdown", "field-goal", "basketball-score", "basketball-three-pointer", "basketball-dunk"].includes(event.kind)) {
     const { selectedTeam, opponent } = game;
     return `${selectedTeam.abbreviation} ${selectedTeam.score ?? "—"}-${opponent.score ?? "—"} ${opponent.abbreviation}`;
   }

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeGame } from "../src/scoreboard.js";
 import { enrichBasketballGame } from "../src/basketball.js";
-import { createHighlightTracker, HIGHLIGHT_LABELS, highlightDuration } from "../public/highlights.js";
+import { createHighlightTracker, HIGHLIGHT_LABELS, highlightDetail, highlightDuration } from "../public/highlights.js";
 
 const header = { id: "sample", competitions: [{
   status: { period: 2, displayClock: "7:43", type: { state: "in", detail: "2nd Quarter" } },
@@ -123,6 +123,30 @@ test("free throws get their own made and missed events, including technical and 
     assert.equal(highlightDuration(kind), 5_000);
   }
 });
+
+for (const league of ["nba", "mens-college-basketball", "womens-college-basketball"]) {
+  test(`${league} free-throw event text keeps the shooter's name and attempt details`, () => {
+    const game = normalizeGame(header, { league, teamId: "13" });
+    for (const [type, text] of [
+      ["Free Throw - 1 of 2", "Austin Reaves makes free throw 1 of 2"],
+      ["MadeFreeThrow", "Aiden Sherrell makes free throw 2 of 2"],
+      ["MadeFreeThrow", "Hannah Stuelke makes free throw 1 of 2"],
+      ["Free Throw - Technical", "Jrue Holiday makes technical free throw"],
+      ["Free Throw - Flagrant 1 of 3", "James Harden makes free throw flagrant 1 of 3"],
+      ["MadeFreeThrow", "Hannah Stuelke misses free throw 2 of 2"],
+    ]) {
+      const result = enrichBasketballGame(game, { header, plays: [{ id: "ft", sequenceNumber: 1,
+        type: { text: type }, text, team: { id: "13" }, scoreValue: 1 }] });
+      const event = result.highlights[0];
+      assert.equal(highlightDetail(event, result), text);
+      assert.equal(highlightDetail(event, { ...result,
+        selectedTeam: { ...result.selectedTeam, score: 31 } }), text, "score refreshes preserve the shooter");
+    }
+    for (const kind of ["basketball-score", "basketball-three-pointer", "basketball-dunk"]) {
+      assert.equal(highlightDetail({ kind, detail: "Shooter makes shot" }, game), "LAL 30-43 POR");
+    }
+  });
+}
 
 test("missed/blocked dunks and threes and score corrections on non-shots are not baskets", () => {
   for (const [type, text] of [

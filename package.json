@@ -1,12 +1,13 @@
 {
   "name": "football-scoreboard",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "A configurable, always-on NFL, NCAA football, NBA, and men's and women's college basketball scoreboard for browsers and Raspberry Pi displays.",
   "type": "module",
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
+    "test:kiosk:sandbox": "sh scripts/test-kiosk-sandbox.sh",
     "test:preflight": "node --test test/watched-game-navigation.test.js test/static-assets.test.js test/team-search.test.js test/kiosk.test.js"
   },
   "engines": {
