@@ -3,13 +3,14 @@
 **240 complete ESPN game summaries**: 62 NFL, 68 NCAAF,
 **50 NBA, 50 NCAAM and 10 NCAAW**, gzip-compressed to keep the repository small. Football
 includes every reported drive and play; basketball retains the complete flat
-`plays` array. Team data, box scores, and all other returned fields are preserved.
+`plays` array. Nine summaries use direct AP News links in article text instead
+of redirects containing recipient information. No game data was changed.
 `manifest.json` records source/game URLs, capture times, SHA-256 hashes of the
 uncompressed stored fixtures, final scores, drive/play counts, periods, and play types.
 
 The Cowboys–Eagles game (`nfl/401873009.json.gz`, 187 plays, Dallas 38–21
 Philadelphia) is a separate bundled replay source. It is intentionally not in
-the hundred-game test corpus manifest; `test/replay.test.js` validates its replay.
+the test corpus manifest; `test/replay.test.js` validates its replay.
 
 ## 10 NCAAW games (captured November 24, 2026)
 

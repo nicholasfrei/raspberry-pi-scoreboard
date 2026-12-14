@@ -60,14 +60,10 @@ highlighted; a temporarily watched game does not change saved favorites. If you
 remove the active favorite, its game stays on screen and the selector shows the
 first remaining favorite until you choose another team.
 
-A game chosen from Scores stays on screen through its scheduled and live states,
-even when a favorite would otherwise be selected automatically. Once a fresh
-feed reports that game as final, a 60-minute timer starts. When it expires, the
-display returns to the saved favorites and automatic selection resumes. The
-timer continues across page reloads in the same browser tab, even if the feed
-later becomes unavailable. Selecting a favorite manually exits the watched game
-earlier. Choosing an already-final game starts the same 60-minute timer when its
-final status is confirmed.
+Selecting a scheduled game in Scores starts a 60-minute preview. If the feed
+confirms live play or a final score before the preview expires, the game stays
+selected until 60 minutes after the first confirmed final. Select a favorite
+to return earlier.
 
 Edit the optional `favorites` array in `config.json` to add, remove, or reorder
 teams. Each entry only needs `teamUrl`; names, mascot labels, and logos are
@@ -107,8 +103,6 @@ when it is not in the favorites list. Omit `favorites` or use an empty array
 for the original single-team display. Favorites are hidden in replay and
 countdown previews. Missing logo artwork leaves the text button usable.
 
-Restart the server and reload Chromium after editing the configuration.
-
 ## Set the time zone
 
 `timeZone` is optional and defaults to `America/Chicago`. Use an IANA time-zone
@@ -122,6 +116,9 @@ Configuration is read at server startup, not hot-reloaded:
 1. Save the file.
 2. Stop the running server with Ctrl+C, then run `npm start` again.
 3. Reload the browser, or wait for its next refresh (five minutes outside live play).
+
+For [automatic startup on the Pi](raspberry-pi.md#optional-start-at-desktop-login),
+reboot after saving your changes instead.
 
 Invalid JSON, unsupported team URLs, and invalid time zones produce a startup
 error rather than silently reverting to Arkansas.

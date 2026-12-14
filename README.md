@@ -45,49 +45,20 @@ uniformly for preview.
 - **Big-play highlights:** brief takeovers for touchdowns, interceptions, fumbles,
   made field goals, safeties, first downs, made extra points, punts, and blocked
   punts. Dallas, Texas, Texas A&M, and Arkansas have custom touchdown animations.
-- **Pregame and between-game views:** the most recent result, next matchup,
-  available ESPN win-chance estimates, and a ticking `HH:MM:SS` countdown during
-  the final 24 hours before kickoff by default. **Settings → Next game countdown**
-  lets each device choose 1, 3, 5, or 7 days instead.
-- **Team selection:** configurable NFL and NCAAF favorites, with touchscreen
-  controls and browser-local persistence. NBA and men's college basketball can
-  also be configured directly in JSON. Ordered favorites rotate automatically:
-  a game is promoted within the chosen countdown window, stays up live, and advances by
-  kickoff after it finishes; after the slate, the first favorite returns. A
-  manually selected favorite stays selected until its game is confirmed final
-  and another 60 minutes have passed, then automatic rotation resumes.
-- **Scores browser:** NFL games and the NCAAF Top 25 slate, ordered by kickoff
-  time and refreshed every 20 seconds. The **Favorites** tab combines saved teams
-  across all supported leagues for the current Thursday–Wednesday week in the
-  display's time zone, including completed games. It reuses the adaptive favorite
-  schedule cache. Watch another game without changing
-  saved favorites. Selecting a scheduled game starts a 60-minute preview from
-  the selection time, then automatic favorite selection resumes. If a fresh
-  feed response confirms the game is live (or already final) before that
-  deadline, it stays selected until 60 minutes after its first confirmed final.
-  Kickoff time alone does not extend the preview; delayed/offline feeds still
-  return at the deadline. Live and final selections use the same post-final
-  hold. Reloading preserves the hold within the browser session; selecting a
-  game again resets it. Direct game links start the preview on the first fresh
-  scheduled response when no selection deadline is available.
-- **Live/final-game panel:** use **Upcoming Games** / **Play-by-Play** in the panel
-  header to switch between favorite matchups and the current game's plays.
-  The list includes each favorite's live game first, or its next scheduled game.
-  The choice is saved on this device across refreshes and games. Pregame
-  countdowns always show favorite matchups.
+- **Pregame and between-game views:** see the last result, next matchup, and
+  kickoff countdown. Choose 1, 3, 5, or 7 days in **Settings → Next game countdown**.
+- **Team selection:** save favorites in your browser and let the display rotate
+  through their games automatically.
+- **Scores browser:** browse the NFL, NCAAF Top 25, and this week's **Favorites**
+  without changing your saved teams.
+- **Live/final-game panel:** switch between **Upcoming Games** and **Play-by-Play**.
 - **Recorded-game demos:** step through bundled NFL and college games to
   inspect scores, penalties, field position, and highlight behavior.
-- **Basketball support:** search and add NBA, NCAAM · FBS, or NCAAW · FBS teams, or configure
-  basketball favorites directly. Schedules, summaries, play-by-play, and
-  points/assists/rebounds leaders normalize to the scoreboard model; basketball
-  games use a court view. The bundled favorites remain football teams.
+- **Basketball support:** follow NBA and college teams with a court view,
+  play-by-play, and game leaders.
 
-The dashboard polls every **10 seconds** from five minutes before kickoff through
-the game, and every **five minutes** otherwise. Feed latency can vary. The app
-uses shared live caches across views; failed initial loads retry after about
-five seconds, with capped backoff during outages and a prompt reconnect check.
-The field is schematic, not a video stream or continuous player tracker; stale or
-unavailable feeds hide live markers. See [display behavior](docs/display-behavior.md).
+The field illustrates reported plays. Live data can lag behind the broadcast.
+See [display behavior](docs/display-behavior.md).
 
 ## Finished build
 
@@ -116,16 +87,17 @@ A Raspberry Pi mounted behind the screen powers the completed scoreboard.
 (prefer a currently supported LTS release), npm, and a modern browser. Live game
 data and remote team artwork require internet access.
 
+On GitHub, choose **Code → Download ZIP**. Extract the archive into your home
+folder, rename the extracted folder `football-scoreboard`, and open a terminal:
+
 ```sh
-git clone <repository-url>
-cd football-scoreboard
+cd ~/football-scoreboard
 npm start
 ```
 
 Open **<http://localhost:4173>**. Stop the server with **Ctrl+C**.
 No `npm install` is needed; the server uses only Node.js built-in modules.
-Alternatively, use GitHub's **Code → Download ZIP**, extract it, and run
-`npm start` in the extracted directory.
+On a Pi, follow the [installation and kiosk guide](docs/raspberry-pi.md).
 
 ### Demos
 
@@ -181,11 +153,6 @@ and alternate ports.
   Hold a favorite for **1.5 seconds** to reveal
   its remove button, then tap **Done**. **Edit favorites** in the team dialog
   supports keyboard users. `config.json` seeds favorites for new browsers.
-  Automatic rotation discovers each favorite's games from its team schedule,
-  shared in a server-side cache across displays. Status checks run every six
-  hours when no game is near, every 15 minutes within 24 hours, and every
-  minute from five minutes before kickoff through live play. Detailed game
-  feeds are fetched only for the displayed game. Provider latency can vary.
 - **Watch another game:** choose **Scores** beside the game status, then select
   a matchup. Use **Back** to leave the scores page, or select a favorite to
   restore your team view without changing saved favorites.
@@ -210,9 +177,8 @@ cannot establish physical readability. Detailed play text is close-up content.
 
 Follow the [official display installation guide](https://www.raspberrypi.com/documentation/accessories/touch-display-2.html)
 for model-specific compatibility, cabling, and power. The
-[project build guide](docs/raspberry-pi.md) covers local installation, Chromium kiosk
-mode, and mounting safety. Its legacy
-Pi 4/7-inch parts examples are **not** a shopping list for the target panel.
+[project build guide](docs/raspberry-pi.md) covers local installation,
+Chromium kiosk mode, optional automatic startup, and mounting.
 See [display sizing and typography](docs/display-behavior.md#distance-first-typography).
 
 > [!WARNING]
@@ -241,7 +207,7 @@ npm test
 
 Tests run without calling ESPN and cover configuration, game selection,
 countdowns, refresh timing, feed normalization, ball-position handling, and
-highlights. The fixture corpus contains **130 complete games** (62 NFL and
+highlights. The football fixtures cover **130 complete games** (62 NFL and
 68 NCAAF), exercising **23,849 plays from both teams' perspectives**. The
 [fixture manifest](test/fixtures/games/manifest.json) records source URLs,
 capture times, hashes, and play counts.
@@ -267,4 +233,4 @@ or become unavailable. No API key is required, but public access does not grant
 permission to reuse the data. Team names and artwork belong to their owners.
 
 Review [data-source limitations and access terms](docs/data-sources.md) and
-[artwork attribution](docs/branding.md) before using or deploying the app.
+[artwork attribution](docs/branding.md) before using the app.

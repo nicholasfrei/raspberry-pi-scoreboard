@@ -16,12 +16,14 @@ You can run the scoreboard on your computer before buying any display hardware.
 
 ## References
 
+- **[Distance readability](display-behavior.md#distance-first-typography):** check
+  the display at its native size before mounting.
 - **[Data sources and access terms](data-sources.md):** what the unofficial ESPN
   feed provides, its limitations, and the original college-football feed research.
 - **[Team branding sources](branding.md):** logo provenance, verified college
   color overrides, and how home-field artwork is selected.
-- **[Cowboys–Eagles game animation](images/cowboys-drive-demo.gif):** every
-  recorded play, with changing player stats and big-play highlights.
+- **[Cowboys–Eagles game animation](images/cowboys-drive-demo.gif):** two
+  recorded drives with changing player stats.
 
 ## Code map
 
@@ -50,10 +52,10 @@ There is no frontend build step or third-party runtime dependency.
   primary end-zone colors, switching only the away end zone to its secondary
   when close primaries would be better distinguished by that secondary.
 - `test/` contains network-independent tests; run them with `npm test`.
-- `test/fixtures/games/` holds 100 complete compressed ESPN summaries and their
+- `test/fixtures/games/` holds compressed ESPN summaries and their
   provenance manifest; `scripts/capture-game-fixtures.js` explicitly appends them.
 
-## Before deploying
+## Before use
 
 Read the [feed access limitations](data-sources.md) and
 [artwork attribution](branding.md). An endpoint being reachable without a key

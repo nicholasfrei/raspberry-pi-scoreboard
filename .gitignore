@@ -3,6 +3,9 @@ node_modules/
 .env
 coverage/
 .openchamber/
+.agents/
+demo-video/
+docs/reviews/
 logs/
 dist/
 __pycache__/

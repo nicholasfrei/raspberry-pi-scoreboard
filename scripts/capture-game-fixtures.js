@@ -82,6 +82,10 @@ async function main() {
     const response = await fetch(source, { signal: AbortSignal.timeout(30_000) });
     if (!response.ok) throw new Error(`${source}: HTTP ${response.status}`);
     const raw = Buffer.from(await response.arrayBuffer());
+    // Article redirects can include recipient data, even in a public game feed.
+    if (raw.includes("safelinks.protection.outlook.com")) {
+      throw new Error(`${id}: review article redirects before saving this fixture`);
+    }
     const summary = JSON.parse(raw);
     const entry = {
       ...fixtureMetadata(summary, league, id), source,

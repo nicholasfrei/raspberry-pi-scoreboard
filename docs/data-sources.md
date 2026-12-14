@@ -129,7 +129,7 @@ team, final-score and integrity checks. No API/network block prevented the
 completed capture; no proxy, credentials or alternate/private endpoints were
 used. Public access is not a redistribution license or permission from ESPN.
 
-See the [fixture catalog README](../test/fixtures/games/README.md#100-basketball-games-captured-november-6-2026)
+See the [fixture catalog README](../test/fixtures/games/README.md#original-100-basketball-games-captured-november-6-2026)
 for counts, paths, selection bias, adapter/play-data limitations, offline
 validation and the append-only capture command.
 
